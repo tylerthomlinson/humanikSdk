@@ -1,0 +1,106 @@
+/**
+ * Public types of @humanik/sdk (spec docs/specs/v1.md sections 4.1 to 4.4). These are the
+ * contract: changing a name or shape here is a semver decision (docs/releasing.md).
+ */
+
+export interface ClientOptions {
+  /** Default: HUMANIK_API_KEY. A service account key, `hsk_….hss_…`. */
+  apiKey?: string;
+  /** Default: HUMANIK_WORKSPACE_ID. */
+  workspaceId?: string;
+  /** Default: HUMANIK_BASE_URL, then https://api.humanik.io/api/v1. */
+  baseURL?: string;
+  /** Milliseconds per request. Default 60 000. Long-polls are given their wait plus 15 s. */
+  timeout?: number;
+  /** Retries after the first try. Default 2. Sends retry only on 429. */
+  maxRetries?: number;
+  /** A custom fetch. Default: the global one. */
+  fetch?: typeof fetch;
+  /** Headers added to every request. */
+  defaultHeaders?: Record<string, string>;
+}
+
+/** The last argument of every call. */
+export interface RequestOptions {
+  signal?: AbortSignal;
+  /** Sent as X-Request-ID. Default: a new UUID. */
+  requestId?: string;
+  /** Milliseconds, for this call only. */
+  timeout?: number;
+}
+
+/** Who wrote a message. The API's `ai` is `huma` here; `user` (a staff member) is `human`. */
+export type MessageAuthor = 'app' | 'huma' | 'human' | 'agent';
+
+export interface SystemLine {
+  kind: 'run_not_started' | 'run_failed';
+  /** For example `huma_busy`, `timeout`. More can be added: handle unknown ones. */
+  code: string;
+}
+
+export interface Message {
+  id: string;
+  threadId: string;
+  from: MessageAuthor;
+  senderName: string;
+  content: string;
+  createdAt: string;
+  /** The messages this one answers (`replyTo` and `answersMessageIds`). Empty if not an answer. */
+  answers: string[];
+  /** Set on a line the platform posted, not words the huma wrote. */
+  systemLine: SystemLine | null;
+  /** The answer was cut short by `threads.stop()`; `content` is what was written by then. */
+  stopped: boolean;
+  /** The API's object, for fields outside this contract. */
+  raw: unknown;
+}
+
+export interface WaitOptions {
+  /** Milliseconds. Default 10 minutes. */
+  timeout?: number;
+  signal?: AbortSignal;
+}
+
+export interface SentMessage extends Message {
+  /** Waits for the huma's answer to this message. */
+  waitForAnswer(opts?: WaitOptions): Promise<Answer>;
+}
+
+export type Answer =
+  | { outcome: 'answered'; message: Message }
+  | { outcome: 'stopped'; message: Message }
+  | { outcome: 'failed'; message: Message; code: string }
+  | { outcome: 'not_started'; message: Message; code: string };
+
+export type ThreadStatus = 'idle' | 'working' | 'queued';
+
+export interface Thread {
+  id: string;
+  name: string;
+  archived: boolean;
+  createdAt: string | null;
+  lastMessageAt: string | null;
+  /** From the thread's `activity` and `queue`. Only `threads.get()` returns them filled in. */
+  status: ThreadStatus;
+  /** Ids of the messages the huma is answering now. */
+  workingOn: string[];
+  /** Ids of the messages waiting, in order. */
+  queued: string[];
+  raw: unknown;
+}
+
+export type StopResult = { stopped: true; runId: string | null } | { stopped: false; reason: 'nothing_running' };
+
+export interface MessagePage {
+  /** Oldest first. */
+  messages: Message[];
+  /** Pass as `cursor` for the next (older) page. Null on the last. */
+  nextCursor: string | null;
+}
+
+export interface PollResult {
+  /** Oldest first. */
+  messages: Message[];
+  /** True when the wait ran out with nothing new. Call again the same way. */
+  timedOut: boolean;
+}
