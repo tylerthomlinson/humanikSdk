@@ -25,6 +25,26 @@
         "types": "./dist/server/index.d.cts",
         "default": "./dist/server/index.cjs"
       }
+    },
+    "./server/next": {
+      "import": {
+        "types": "./dist/server/next.d.ts",
+        "default": "./dist/server/next.js"
+      },
+      "require": {
+        "types": "./dist/server/next.d.cts",
+        "default": "./dist/server/next.cjs"
+      }
+    },
+    "./server/express": {
+      "import": {
+        "types": "./dist/server/express.d.ts",
+        "default": "./dist/server/express.js"
+      },
+      "require": {
+        "types": "./dist/server/express.d.cts",
+        "default": "./dist/server/express.cjs"
+      }
     }
   },
   "files": [
@@ -48,6 +68,12 @@
     "*": {
       "server": [
         "./dist/server/index.d.ts"
+      ],
+      "server/next": [
+        "./dist/server/next.d.ts"
+      ],
+      "server/express": [
+        "./dist/server/express.d.ts"
       ]
     }
   }

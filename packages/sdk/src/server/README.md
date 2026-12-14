@@ -1,0 +1,158 @@
+# @humanik/sdk/server
+
+`createHumaChatHandler()`: one route on the developer's server that gives each signed-in end user
+their own HumaChat threads, with limits. Spec: `docs/specs/v1.md` section 5.
+
+```
+browser (no key)          this handler                      Humanik API
+@humanik/react ──HTTP──▶  auth, ownership, limits, context ─▶ @humanik/sdk ──▶ /group-chats/...
+```
+
+Web standard in and out: `handler.handle(request: Request): Promise<Response>` works on Node 20+,
+Bun, Deno and edge runtimes. Adapters: `@humanik/sdk/server/next` (`toNextRoute`) and
+`@humanik/sdk/server/express` (`toExpressRouter`, a middleware — Express stays the developer's
+dependency).
+
+## The routes (the wire contract with @humanik/react)
+
+All under the mount path. Every answer is `{ success: true, data }` or
+`{ success: false, error: <code>, message }`; branch on `error`, never on `message`.
+
+| Route | Does |
+| --- | --- |
+| `GET /threads` | The user's threads, newest activity first. Ownership store only, no HumaChat call; every `status` is `idle` |
+| `POST /threads` `{ title? }` | New thread, owned by the user (201) |
+| `GET /threads/:id` | Live status: `{ status, archived }` |
+| `PATCH /threads/:id` `{ title }` | Rename |
+| `DELETE /threads/:id` | Archive in HumaChat, drop from the user's list |
+| `GET /threads/:id/messages` | History, oldest first: `{ messages, nextCursor }` |
+| `GET /threads/:id/messages?after=<id>&wait=<s>` | One long-poll: `{ messages, timedOut }` |
+| `POST /threads/:id/messages` `{ text, page? }` | Send (202). `:id = new` makes the thread, named from the first line of the text |
+| `POST /threads/:id/stop` | Stop the answer: `{ stopped }` |
+
+`ThreadView = { id, title, createdAt, lastMessageAt, status }`.
+`MessageView = { id, role: 'user' | 'assistant' | 'system', content, createdAt, answers, systemLine, stopped }`.
+Roles: `app` → `user`, `huma`/`agent` → `assistant`, a staff member's line → `system`. The context
+prefix is stripped from the user's own lines. Sender ids, app and service account fields never
+reach the browser.
+
+Error codes: `invalid_request`, `message_too_long` (400) · `unauthorized` (401) · `not_found`
+(404) · `run_in_progress`, `thread_archived` (409) · `rate_limited`, `daily_cap` (429, with
+`retryAfter`) · `huma_unavailable` (502) · `not_configured` (503) · `internal_error` (500).
+
+Sending to an existing thread first reads it: archived → `thread_archived`, and with
+`whenBusy: 'refuse'` a working or queued thread → `run_in_progress`. The check races the
+platform, so a refused send is best-effort, never a lost one. A send that may have reached
+HumaChat is never retried.
+
+## Files
+
+| File | Role |
+| --- | --- |
+| `humaChatHandler.ts` | Entry. `createHumaChatHandler`, route matching, the 503/401/404 gates, the error table |
+| `routes/routeContext.ts` | What the route handlers share (`dm` is lazy: a thread list makes no HumaChat call) |
+| `routes/threadRoutes.ts` | List, create, live status, rename, archive |
+| `routes/messageRoutes.ts` | History, long-poll, send (limits, context, busy check), stop |
+| `auth/endUser.ts` | The developer's `auth()`: user id or null |
+| `store/ownershipStore.ts` | The `OwnershipStore` contract |
+| `store/memoryOwnership.ts` | `memoryOwnership()`, for development |
+| `concurrency/memoryLimiter.ts` | The `RateLimiter` contract and `memoryLimiter()` |
+| `concurrency/busyCheck.ts` | The archived/busy read before a send |
+| `services/jsonResponses.ts` | The `{ success, data }` / `{ success: false, error }` envelope |
+| `services/jsonBody.ts` | Reading and validating the request body |
+| `services/contextLine.ts` | The `[humanik-context]` wrapper, applied on send, stripped on the way back |
+| `services/messageView.ts` | `Message` → `MessageView`, roles and the strip |
+| `adapters/next.ts` | `@humanik/sdk/server/next` |
+| `adapters/express.ts` | `@humanik/sdk/server/express` |
+
+## OwnershipStore in a real database
+
+`memoryOwnership()` is for development: single process, lost on restart (it warns in
+production). In production the store needs a database. Two shapes, about 30 lines each:
+
+```ts
+// Firestore
+import type { OwnershipStore } from '@humanik/sdk/server';
+
+export function firestoreOwnership(db: import('firebase-admin').db.Database): OwnershipStore {
+  const user = (userId: string) => db.collection('humaUsers').doc(userId).collection('humaThreads');
+  return {
+    async add(userId, thread) {
+      await user(userId).doc(thread.id).set({ ...thread });
+    },
+    async owns(userId, threadId) {
+      return (await user(userId).doc(threadId).get()).exists;
+    },
+    async list(userId) {
+      const snap = await user(userId).get();
+      return snap.docs.map((d) => d.data() as import('@humanik/sdk/server').OwnershipEntry);
+    },
+    async rename(userId, threadId, title) {
+      await user(userId).doc(threadId).update({ title });
+    },
+    async touch(userId, threadId, at) {
+      await user(userId).doc(threadId).update({ lastSentAt: at });
+    },
+    async remove(userId, threadId) {
+      await user(userId).doc(threadId).delete();
+    },
+  };
+}
+```
+
+```ts
+// Postgres
+import type { OwnershipStore } from '@humanik/sdk/server';
+
+export function postgresOwnership(pool: import('pg').Pool): OwnershipStore {
+  return {
+    async add(userId, thread) {
+      await pool.query(
+        `INSERT INTO huma_threads (user_id, id, title, created_at) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (user_id, id) DO UPDATE SET title = EXCLUDED.title`,
+        [userId, thread.id, thread.title, thread.createdAt],
+      );
+    },
+    async owns(userId, threadId) {
+      const r = await pool.query('SELECT 1 FROM huma_threads WHERE user_id = $1 AND id = $2', [userId, threadId]);
+      return r.rowCount > 0;
+    },
+    async list(userId) {
+      const r = await pool.query(
+        'SELECT id, title, created_at, last_sent_at FROM huma_threads WHERE user_id = $1',
+        [userId],
+      );
+      return r.rows.map((row) => ({
+        id: row.id,
+        title: row.title,
+        createdAt: row.created_at,
+        lastSentAt: row.last_sent_at ?? undefined,
+      }));
+    },
+    async rename(userId, threadId, title) {
+      await pool.query('UPDATE huma_threads SET title = $3 WHERE user_id = $1 AND id = $2', [userId, threadId, title]);
+    },
+    async touch(userId, threadId, at) {
+      await pool.query('UPDATE huma_threads SET last_sent_at = $3 WHERE user_id = $1 AND id = $2', [userId, threadId, at]);
+    },
+    async remove(userId, threadId) {
+      await pool.query('DELETE FROM huma_threads WHERE user_id = $1 AND id = $2', [userId, threadId]);
+    },
+  };
+}
+```
+
+Table: `huma_threads (user_id text, id text, title text, created_at timestamptz, last_sent_at
+timestamptz, PRIMARY KEY (user_id, id))`.
+
+## Notes
+
+- The `context` callback is where the developer adds what the huma should know about the page,
+  never who the user is by default. Its return value is sent above the message, wrapped in
+  `[humanik-context]` … `[/humanik-context]` lines so the handler can strip it from the user's
+  own lines on the way back.
+- A client that gives up on a request (its `AbortController`) aborts the handler's own calls to
+  HumaChat, and the handler answers `400 invalid_request` (the browser is usually gone by then).
+- The platform's own `429` surfaces as `rate_limited` with the API's `retryAfter`; a platform
+  `404` as `not_found`; anything else from HumaChat is `huma_unavailable`, with the details only
+  in `onError`.

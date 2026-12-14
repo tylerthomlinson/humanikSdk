@@ -39,5 +39,28 @@ for example `huma_busy`). Branch on those, never on text.
 The key needs `groupchat:send` and `groupchat:read` on the workspace and `huma:use` on the huma.
 Full guide: https://docs.humanik.io/docs/humachat/apps
 
-The route handler for your own app (`@humanik/sdk/server`) and the React hooks
-(`@humanik/react`) are coming next. Spec: `docs/specs/v1.md` in the repo.
+## The route handler
+
+`@humanik/sdk/server` is `createHumaChatHandler()`: one route on your server that gives each
+signed-in user their own HumaChat threads, with limits. It takes your API key, calls
+`auth(request)` for the end user's id, and keeps who-owns-which-thread in an `OwnershipStore`
+(`memoryOwnership()` for development, a database in production):
+
+```ts
+// app/api/huma/[...path]/route.ts
+import { createHumaChatHandler, memoryOwnership } from '@humanik/sdk/server';
+import { toNextRoute } from '@humanik/sdk/server/next';
+
+const handler = createHumaChatHandler({
+  humaId: process.env.HUMANIK_HUMA_ID!,
+  auth: async (req) => (await getSession(req))?.userId ?? null,
+  ownership: memoryOwnership(), // swap for a database adapter in production
+});
+export const { GET, POST, PATCH, DELETE } = toNextRoute(handler);
+```
+
+The browser then talks only to `/api/huma` — no key, and every user is walled off in their own
+threads. `@humanik/react` (coming next) is the hooks package that reads these routes. The route
+table, the answer shapes and every error code are in `src/server/README.md` in the repo.
+
+Spec: `docs/specs/v1.md` in the repo.
