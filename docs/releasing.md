@@ -36,6 +36,10 @@ the `@humanik` scope, publish-only): the repo is user-owned, and npm trusted pub
 pairs only with org-owned repos. If the repo ever moves to an org, switch `release.yml` to
 `id-token: write` + OIDC and the token goes away, with npm provenance on every release.
 
+The "Version Packages" PR is opened with a fine-grained PAT in the secret `CHANGESETS_TOKEN`
+(repo access: this repo; Contents and Pull requests, read and write): a GITHUB_TOKEN on a
+user-owned repo is not permitted to create pull requests.
+
 ## Where things live
 
 - Source: GitHub [`tylerthomlinson/humanikSdk`](https://github.com/tylerthomlinson/humanikSdk),

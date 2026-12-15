@@ -13,6 +13,11 @@ on:
 # token for the @humanik scope, publish-only). The repo is user-owned, so npm
 # trusted publishing (OIDC) is not available for it; if the repo ever moves to an
 # org, switch this job to `id-token: write` + OIDC and the token goes away.
+#
+# The "Version Packages" PR is made with a fine-grained PAT in the secret
+# CHANGESETS_TOKEN (repo access: this repo; Contents read+write, Pull requests
+# read+write). A GITHUB_TOKEN on a user-owned repo is not permitted to create
+# pull requests, and the action falls back to it only if the secret is absent.
 
 permissions:
   contents: write
@@ -33,6 +38,7 @@ jobs:
       - uses: changesets/action@v1
         with:
           version: true
+          github-token: ${{ secrets.CHANGESETS_TOKEN || secrets.GITHUB_TOKEN }}
           commit: 'version packages'
           title: 'version packages'
 
