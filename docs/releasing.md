@@ -31,12 +31,15 @@ touches the handler's routes bumps `@humanik/react` too.
 | `ci.yml` | every PR and push to `main` | install, typecheck, unit and contract tests, build, `publint`, `attw`, on Node 20 and 22 |
 | `release.yml` | push to `main` | Changesets opens or updates a "Version packages" PR. Merging that PR publishes the bumped packages to npm |
 
-Publishing uses npm trusted publishing (OIDC from GitHub Actions), so no long-lived npm token is
-stored. Each release has npm provenance attached.
+Publishing uses an npm token in the repo secret `NPM_TOKEN` (a granular automation token for
+the `@humanik` scope, publish-only): the repo is user-owned, and npm trusted publishing (OIDC)
+pairs only with org-owned repos. If the repo ever moves to an org, switch `release.yml` to
+`id-token: write` + OIDC and the token goes away, with npm provenance on every release.
 
 ## Where things live
 
-- Source: GitHub `humanikio/humanikSdk`, public (decided 2026-12-11; not created yet).
+- Source: GitHub [`tylerthomlinson/humanikSdk`](https://github.com/tylerthomlinson/humanikSdk),
+  public, MIT (created 2026-12-15; in push-notes.yaml).
 - Packages: the public npm registry, scope `@humanik`, owned by the npm organization `humanik`
   (to be created after Tyler's npm user is renamed; see spec 9.2 #1). Not GitHub
   Packages: it requires a login even to install a public package.

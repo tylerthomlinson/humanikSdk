@@ -1,0 +1,60 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+# Two jobs, in the Changesets flow (docs/releasing.md):
+# 1. "Version Packages" — on every push to main, opens or updates a PR that bumps the
+#    versions, writes the CHANGELOGs and spends the changesets.
+# 2. "Publish" — when that PR merges, publishes the bumped packages to npm.
+#
+# Publishing uses an npm token in the repo secret NPM_TOKEN (a granular automation
+# token for the @humanik scope, publish-only). The repo is user-owned, so npm
+# trusted publishing (OIDC) is not available for it; if the repo ever moves to an
+# org, switch this job to `id-token: write` + OIDC and the token goes away.
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  version-packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: changesets/action@v1
+        with:
+          version: true
+          commit: 'version packages'
+          title: 'version packages'
+
+  publish:
+    needs: version-packages
+    if: always() && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, 'version packages') || contains(github.event.head_commit.message, 'Version Packages'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx publint packages/sdk
+      - run: npx @arethetypeswrong/cli --pack packages/sdk
+      - name: Publish to npm
+        run: npx changeset publish
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
