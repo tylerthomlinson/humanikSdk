@@ -1,14 +1,14 @@
-# @humanik/sdk
+# @humanikio/sdk
 
 Put a huma in your app. Your server talks to the huma through HumaChat with a service account key.
 Server only: it refuses to run in a browser, so the key is never exposed.
 
 ```bash
-npm install @humanik/sdk
+npm install @humanikio/sdk
 ```
 
 ```ts
-import Humanik from '@humanik/sdk';
+import Humanik from '@humanikio/sdk';
 
 const humanik = new Humanik(); // HUMANIK_API_KEY, HUMANIK_WORKSPACE_ID, optional HUMANIK_BASE_URL
 
@@ -42,15 +42,15 @@ The HTTP flow underneath: https://docs.humanik.io/docs/humachat/apps
 
 ## The route handler
 
-`@humanik/sdk/server` is `createHumaChatHandler()`: one route on your server that gives each
+`@humanikio/sdk/server` is `createHumaChatHandler()`: one route on your server that gives each
 signed-in user their own HumaChat threads, with limits. It takes your API key, calls
 `auth(request)` for the end user's id (on Express, `auth(request, req)` also gets Express's own `req`), and keeps who-owns-which-thread in an `OwnershipStore`
 (`memoryOwnership()` for development, a database in production):
 
 ```ts
 // app/api/huma/[...path]/route.ts
-import { createHumaChatHandler, memoryOwnership } from '@humanik/sdk/server';
-import { toNextRoute } from '@humanik/sdk/server/next';
+import { createHumaChatHandler, memoryOwnership } from '@humanikio/sdk/server';
+import { toNextRoute } from '@humanikio/sdk/server/next';
 
 const handler = createHumaChatHandler({
   humaId: process.env.HUMANIK_HUMA_ID!,
@@ -61,7 +61,7 @@ export const { GET, POST, PATCH, DELETE } = toNextRoute(handler);
 ```
 
 The browser then talks only to `/api/huma` — no key, and every user is walled off in their own
-threads. `@humanik/react` is the hooks package that reads these routes. The route
+threads. `@humanikio/react` is the hooks package that reads these routes. The route
 table, the answer shapes and every error code are in `src/server/README.md` in the repo.
 
 Spec: `docs/specs/v1.md` in the repo.

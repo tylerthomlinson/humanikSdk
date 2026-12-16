@@ -1,4 +1,4 @@
-// Public entry for @humanik/react: re-exports only, no logic (codeLayout rule 10).
+// Public entry for @humanikio/react: re-exports only, no logic (codeLayout rule 10).
 
 export { useHumaChat } from './useHumaChat.js';
 export { useHumaThreads } from './useHumaThreads.js';

@@ -1,9 +1,9 @@
 /**
- * `@humanik/sdk/server/express`: the handler as Express middleware (spec section 5.1).
+ * `@humanikio/sdk/server/express`: the handler as Express middleware (spec section 5.1).
  * Express is typed structurally and never imported, so it stays the developer's dependency:
  *
  *   import express from 'express';
- *   import { toExpressRouter } from '@humanik/sdk/server/express';
+ *   import { toExpressRouter } from '@humanikio/sdk/server/express';
  *   app.use('/api/huma', toExpressRouter(handler));
  *
  * Works with or without a body parser: a parsed `req.body` (string or object) is used,

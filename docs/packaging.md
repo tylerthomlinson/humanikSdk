@@ -43,14 +43,14 @@ tsup src/index.ts --format esm,cjs --dts --sourcemap --clean
 }
 ```
 
-`@humanik/sdk` has four ways in, each its own built entry and `exports` key:
+`@humanikio/sdk` has four ways in, each its own built entry and `exports` key:
 
 | Import | Entry | Built as |
 | --- | --- | --- |
-| `@humanik/sdk` | `src/index.ts` | `dist/index.*` |
-| `@humanik/sdk/server` | `src/server/index.ts` | `dist/server/index.*` |
-| `@humanik/sdk/server/next` | `src/server/adapters/next.ts` | `dist/server/next.*` |
-| `@humanik/sdk/server/express` | `src/server/adapters/express.ts` | `dist/server/express.*` |
+| `@humanikio/sdk` | `src/index.ts` | `dist/index.*` |
+| `@humanikio/sdk/server` | `src/server/index.ts` | `dist/server/index.*` |
+| `@humanikio/sdk/server/next` | `src/server/adapters/next.ts` | `dist/server/next.*` |
+| `@humanikio/sdk/server/express` | `src/server/adapters/express.ts` | `dist/server/express.*` |
 
 `typesVersions` maps the subpaths too, for projects still on TypeScript's old `node10`
 resolution, which ignores `exports`.
@@ -58,7 +58,7 @@ resolution, which ignores `exports`.
 Each `exports` key has the same `import` / `require` / `types` shape as `"."` above. A subpath that
 is never imported is never loaded, so a customer using only the client carries none of the handler.
 
-`@humanik/react` adds a `"use client"` banner to its builds so Next.js treats the hooks as client
+`@humanikio/react` adds a `"use client"` banner to its builds so Next.js treats the hooks as client
 code. `react` is a peer dependency, never bundled.
 
 ## Checks before a release

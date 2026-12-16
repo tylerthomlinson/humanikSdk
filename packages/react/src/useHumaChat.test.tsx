@@ -1,5 +1,5 @@
 /**
- * useHumaChat against the real route handler (@humanik/sdk/server) with a fake HumaChat behind
+ * useHumaChat against the real route handler (@humanikio/sdk/server) with a fake HumaChat behind
  * it (spec 6.1 and 8.1): optimistic send, the long-poll, matching by `answers`, platform lines,
  * stop, the typed errors, and aborting on unmount and on a thread change.
  */

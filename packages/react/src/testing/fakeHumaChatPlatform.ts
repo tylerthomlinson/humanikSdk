@@ -1,5 +1,5 @@
 /**
- * A stateful stand-in for the HumaChat API (the platform behind `@humanik/sdk`), for the hooks'
+ * A stateful stand-in for the HumaChat API (the platform behind `@humanikio/sdk`), for the hooks'
  * tests. It speaks the API's own shapes (humanikDocs/openapi/humachat.yaml): newest first on
  * message lists, `ai` senders, `replyTo` / `answersMessageIds`, `systemLine`, `run.status`,
  * `activity` on a working thread, and long-polls that hold until a line arrives or `wait` runs out.

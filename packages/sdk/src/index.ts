@@ -1,4 +1,4 @@
-// Public entry for @humanik/sdk: re-exports only, no logic (codeLayout rule 10).
+// Public entry for @humanikio/sdk: re-exports only, no logic (codeLayout rule 10).
 
 export { Humanik, Humanik as default } from './humanikClient.js';
 export { DirectMessage } from './humachat/directMessage.js';

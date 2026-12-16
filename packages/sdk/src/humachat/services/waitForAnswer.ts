@@ -48,7 +48,7 @@ export function answerFor(m: Message, messageId: string): Answer | null {
 
   // A run_not_started line carries no replyTo today (todo humachat-apps-doc-gaps.md item 3).
   // Until it does, one that arrives in the thread after the message is taken to be about it.
-  // Exact when one message waits at a time per thread, as @humanik/sdk/server enforces.
+  // Exact when one message waits at a time per thread, as @humanikio/sdk/server enforces.
   if (m.systemLine?.kind === 'run_not_started' && m.answers.length === 0) {
     return { outcome: 'not_started', message: m, code: m.systemLine.code };
   }

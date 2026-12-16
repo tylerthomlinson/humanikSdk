@@ -1,5 +1,5 @@
 {
-  "name": "@humanik/sdk",
+  "name": "@humanikio/sdk",
   "version": "0.1.0",
   "description": "Typed server client for the Humanik API (HumaChat first).",
   "type": "module",

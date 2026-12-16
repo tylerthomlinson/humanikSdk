@@ -1,9 +1,9 @@
 /**
- * `@humanik/sdk/server/next`: the handler as a Next.js app router route
+ * `@humanikio/sdk/server/next`: the handler as a Next.js app router route
  * (spec section 5.1), for `app/api/huma/[...path]/route.ts`.
  *
- *   import { createHumaChatHandler, memoryOwnership } from '@humanik/sdk/server';
- *   import { toNextRoute } from '@humanik/sdk/server/next';
+ *   import { createHumaChatHandler, memoryOwnership } from '@humanikio/sdk/server';
+ *   import { toNextRoute } from '@humanikio/sdk/server/next';
  *   export const { GET, POST, PATCH, DELETE } = toNextRoute(handler);
  */
 

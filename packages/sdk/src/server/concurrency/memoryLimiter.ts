@@ -14,7 +14,7 @@ function productionWarning() {
   const g = globalThis as { process?: { env?: Record<string, string | undefined> } };
   if (g.process?.env?.NODE_ENV === 'production') {
     console.warn(
-      '[@humanik/sdk/server] memoryLimiter() keeps counts in process memory, so limits are per process; use a shared limiter in production.',
+      '[@humanikio/sdk/server] memoryLimiter() keeps counts in process memory, so limits are per process; use a shared limiter in production.',
     );
   }
 }

@@ -8,7 +8,7 @@ Semver per package:
 | --- | --- |
 | A fix that changes no public name or shape | patch |
 | Something new that does not break existing code | minor |
-| A renamed or removed export, a changed type or return shape, a changed wire format between `@humanik/sdk/server` and `@humanik/react` | major (for both packages) |
+| A renamed or removed export, a changed type or return shape, a changed wire format between `@humanikio/sdk/server` and `@humanikio/react` | major (for both packages) |
 
 The first published version is `0.1.0`. Before `1.0.0` a minor may break things; `1.0.0` comes
 after TradeStep StepBot runs on the packages in production.
@@ -22,7 +22,7 @@ npx changeset          # pick the packages and the bump, write one line for the 
 ```
 
 At release time Changesets bumps the versions and writes each `CHANGELOG.md`. A changeset that
-touches the handler's routes bumps `@humanik/react` too.
+touches the handler's routes bumps `@humanikio/react` too.
 
 ## GitHub workflows
 
@@ -32,7 +32,7 @@ touches the handler's routes bumps `@humanik/react` too.
 | `release.yml` | push to `main` | Changesets opens or updates a "Version packages" PR. Merging that PR publishes the bumped packages to npm |
 
 Publishing uses an npm token in the repo secret `NPM_TOKEN` (a granular automation token for
-the `@humanik` scope, publish-only): the repo is user-owned, and npm trusted publishing (OIDC)
+the `@humanikio` scope, publish-only): the repo is user-owned, and npm trusted publishing (OIDC)
 pairs only with org-owned repos. If the repo ever moves to an org, switch `release.yml` to
 `id-token: write` + OIDC and the token goes away, with npm provenance on every release.
 
@@ -44,6 +44,6 @@ user-owned repo is not permitted to create pull requests.
 
 - Source: GitHub [`tylerthomlinson/humanikSdk`](https://github.com/tylerthomlinson/humanikSdk),
   public, MIT (created 2026-12-15; in push-notes.yaml).
-- Packages: the public npm registry, scope `@humanik`, owned by the npm organization `humanik`
-  (to be created after Tyler's npm user is renamed; see spec 9.2 #1). Not GitHub
+- Packages: the public npm registry, scope `@humanikio`, owned by the npm organization `humanikio` (created 2026-12-16;
+  see spec 9.2 #1). Not GitHub
   Packages: it requires a login even to install a public package.
