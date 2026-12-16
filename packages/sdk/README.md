@@ -37,13 +37,14 @@ for example `huma_busy`). Branch on those, never on text.
 - **An abort you cause surfaces as `APIUserAbortError`**, not a native `AbortError`.
 
 The key needs `groupchat:send` and `groupchat:read` on the workspace and `huma:use` on the huma.
-Full guide: https://docs.humanik.io/docs/humachat/apps
+SDK guide: https://docs.humanik.io/docs/sdks (the client, the route handler, every error).
+The HTTP flow underneath: https://docs.humanik.io/docs/humachat/apps
 
 ## The route handler
 
 `@humanik/sdk/server` is `createHumaChatHandler()`: one route on your server that gives each
 signed-in user their own HumaChat threads, with limits. It takes your API key, calls
-`auth(request)` for the end user's id, and keeps who-owns-which-thread in an `OwnershipStore`
+`auth(request)` for the end user's id (on Express, `auth(request, req)` also gets Express's own `req`), and keeps who-owns-which-thread in an `OwnershipStore`
 (`memoryOwnership()` for development, a database in production):
 
 ```ts
@@ -60,7 +61,7 @@ export const { GET, POST, PATCH, DELETE } = toNextRoute(handler);
 ```
 
 The browser then talks only to `/api/huma` — no key, and every user is walled off in their own
-threads. `@humanik/react` (coming next) is the hooks package that reads these routes. The route
+threads. `@humanik/react` is the hooks package that reads these routes. The route
 table, the answer shapes and every error code are in `src/server/README.md` in the repo.
 
 Spec: `docs/specs/v1.md` in the repo.

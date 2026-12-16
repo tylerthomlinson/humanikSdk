@@ -12,6 +12,7 @@ export type {
   PageContext,
   SendOptions,
   SendResult,
+  StopResult,
   SystemLine,
   ThreadStatus,
   ThreadView,

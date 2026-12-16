@@ -87,6 +87,11 @@ export interface SendOptions {
 }
 
 /** Where a send landed. */
+export interface StopResult {
+  /** True when a running answer was stopped; false when nothing was running. */
+  stopped: boolean;
+}
+
 export interface SendResult {
   threadId: string;
   messageId: string;
@@ -97,8 +102,12 @@ export interface UseHumaChatResult {
   messages: HumaChatMessage[];
   /** Resolves to where the message landed, or null when it was refused (see `error`). Never rejects. */
   send: (text: string, opts?: SendOptions) => Promise<SendResult | null>;
-  /** Stops the huma's answer. The cut-short answer arrives with `stopped: true`. Never rejects. */
-  stop: () => Promise<void>;
+  /**
+   * Stops the huma's answer. The cut-short answer arrives with `stopped: true`. Resolves
+   * `{ stopped }` (false = nothing was running), or `null` when it failed: see `error`.
+   * Never rejects.
+   */
+  stop: () => Promise<StopResult | null>;
   status: HumaChatStatus;
   /** The last failure, cleared on the next send. */
   error: HumaRouteError | null;

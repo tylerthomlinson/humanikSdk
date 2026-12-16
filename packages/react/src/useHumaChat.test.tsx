@@ -251,7 +251,7 @@ describe('stop', () => {
     const { result } = chat(s);
     const res = (await act(() => result.current.send('Long question'))) as { threadId: string; messageId: string };
 
-    await act(() => result.current.stop());
+    expect(await act(() => result.current.stop())).toEqual({ stopped: true });
     expect(result.current.status).toBe('stopping');
     expect(s.calls.some((c) => c.method === 'POST' && c.path.endsWith('/stop') && c.status === 200)).toBe(true);
 
@@ -260,6 +260,21 @@ describe('stop', () => {
     });
     await waitFor(() => expect(result.current.status).toBe('idle'));
     expect(result.current.messages.at(-1)).toMatchObject({ content: 'Par', stopped: true });
+  });
+
+  it('resolves { stopped: false } when no thread is open yet', async () => {
+    const { result } = chat(realRouteHandler());
+    expect(await act(() => result.current.stop())).toEqual({ stopped: false });
+  });
+
+  it('resolves null and sets error when the stop fails', async () => {
+    const fetch = (async () =>
+      new Response(JSON.stringify({ success: false, error: 'huma_unavailable', message: 'Down' }), { status: 502 })) as typeof globalThis.fetch;
+    const { result } = renderHook(() => useHumaChat({ api: API, threadId: 'T1', fetch }));
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    expect(await act(() => result.current.stop())).toBeNull();
+    expect(result.current.error).toMatchObject({ code: 'huma_unavailable', status: 502 });
+    expect(result.current.status).toBe('idle');
   });
 
   it('retries a stop the server answers with 409 run_not_started', async () => {

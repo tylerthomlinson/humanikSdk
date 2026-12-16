@@ -71,7 +71,7 @@ Returns:
 | --- | --- |
 | `messages` | `HumaChatMessage[]`, oldest first. The handler's `MessageView` plus `pending` |
 | `send(text, { page? })` | Resolves to `{ threadId, messageId }`, or `null` when refused (see `error`). Never rejects |
-| `stop()` | Stops the huma's answer. Never rejects |
+| `stop()` | Stops the huma's answer. Resolves to `{ stopped }` (`false` when nothing was running), or `null` when it failed (see `error`). Never rejects |
 | `status` | `'loading' \| 'idle' \| 'sending' \| 'waiting' \| 'stopping'` |
 | `error` | `HumaRouteError \| null`: the last failure, cleared on the next send |
 | `threadId` | The thread on screen; set after the first send when started with none |

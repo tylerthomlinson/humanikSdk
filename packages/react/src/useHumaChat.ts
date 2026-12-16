@@ -23,6 +23,7 @@ import {
   type MessageView,
   type SendOptions,
   type SendResult,
+  type StopResult,
   type UseHumaChatOptions,
   type UseHumaChatResult,
 } from './types.js';
@@ -283,22 +284,24 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
     [routes, ensurePolling, fail, sync],
   );
 
-  const stop = useCallback(async (): Promise<void> => {
+  const stop = useCallback(async (): Promise<StopResult | null> => {
     const x = session.current;
-    if (x.threadId === null) return;
+    if (x.threadId === null) return { stopped: false };
     x.stopping = true;
     sync();
     try {
       const res = await stopAnswer(routes, x.threadId, x.abort.signal);
-      if (session.current !== x) return;
+      if (session.current !== x) return res;
       // Stopped: keep `stopping` until the cut-short answer arrives and ends the wait.
       if (!res.stopped || x.waiting.size === 0) x.stopping = false;
       sync();
+      return res;
     } catch (err) {
-      if (session.current !== x || isAbort(err, x.abort.signal)) return;
+      if (session.current !== x || isAbort(err, x.abort.signal)) return null;
       x.stopping = false;
       sync();
       fail(err);
+      return null;
     }
   }, [routes, fail, sync]);
 

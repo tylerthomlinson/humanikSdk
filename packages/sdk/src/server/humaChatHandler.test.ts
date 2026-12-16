@@ -669,6 +669,39 @@ describe('toExpressRouter', () => {
     expect(seen!.aborted).toBe(true);
   });
 
+  it("passes Express's own req to auth, so sign-in middleware's req.user can be read", async () => {
+    const seen: unknown[] = [];
+    const { handler } = setup({
+      auth: (_request, req) => {
+        seen.push(req);
+        return (req as { user?: { id: string } } | undefined)?.user?.id ?? null;
+      },
+    });
+    const middleware = toExpressRouter(handler);
+
+    const signedIn = expressReq({ method: 'GET', url: '/bogus', user: { id: 'user_1' } });
+    const res = expressRes();
+    await middleware(signedIn, res);
+    expect(seen[0]).toBe(signedIn);
+    expect(res.statusCode).toBe(404); // past auth: the route is what is missing
+
+    const signedOut = expressRes();
+    await middleware(expressReq({ method: 'GET', url: '/threads' }), signedOut);
+    expect(signedOut.statusCode).toBe(401);
+  });
+
+  it('gives auth undefined as its second argument when handle() gets only a Request', async () => {
+    let second: unknown = 'not called';
+    const { call } = setup({
+      auth: (_request, native) => {
+        second = native;
+        return 'user_1';
+      },
+    });
+    await call('GET', '/bogus');
+    expect(second).toBeUndefined();
+  });
+
   it('answers the handler error shape', async () => {
     const { handler } = setup();
     const middleware = toExpressRouter(handler);
