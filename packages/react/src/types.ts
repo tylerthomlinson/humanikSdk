@@ -1,0 +1,146 @@
+/**
+ * Public types of @humanik/react (spec docs/specs/v1.md section 6). The wire shapes
+ * (`ThreadView`, `MessageView`) are the route handler's (`@humanik/sdk/server`, spec 5.2):
+ * this package has no dependency on @humanik/sdk, so they are declared again here.
+ * TWIN: packages/sdk/src/server/routes/threadRoutes.ts (ThreadView) and
+ * packages/sdk/src/server/services/messageView.ts (MessageView). Change both together.
+ */
+
+export type ThreadStatus = 'idle' | 'working' | 'queued';
+
+/** A line the platform posted, not words the huma wrote. Branch on `code`; new codes can appear. */
+export interface SystemLine {
+  kind: 'run_not_started' | 'run_failed';
+  /** For example `huma_busy`, `timeout`. */
+  code: string;
+}
+
+/** One of the user's threads, as `GET /threads` returns it. */
+export interface ThreadView {
+  id: string;
+  title: string;
+  createdAt: string;
+  lastMessageAt: string | null;
+  /** Always `idle` in the list; `GET /threads/:id` is the live status. */
+  status: ThreadStatus;
+}
+
+/** One message, as the handler sends it to the browser. */
+export interface MessageView {
+  id: string;
+  /** `user` is the signed-in user, `assistant` the huma, `system` a staff member's line. */
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  createdAt: string;
+  /** The ids of the user's messages this one answers. Empty when it answers none. */
+  answers: string[];
+  /** Set on a platform line (busy, failed, not started). */
+  systemLine: SystemLine | null;
+  /** The answer was cut short by a stop; `content` is what was written by then. */
+  stopped: boolean;
+}
+
+/** A message in `useHumaChat().messages`. */
+export interface HumaChatMessage extends MessageView {
+  /**
+   * True from the moment the user's own message is shown until the server has stored it. Its
+   * `id` is a temporary `local_…` id until then, swapped for the real one in place.
+   */
+  pending: boolean;
+}
+
+/** What the page says about where the user is. Sent with a message for the handler's `context()`. */
+export interface PageContext {
+  path: string;
+}
+
+/** Headers for every call, or a function that makes them (for example a fresh bearer token). */
+export type HumaHeaders = Record<string, string> | (() => Record<string, string> | Promise<Record<string, string>>);
+
+/** What both hooks need to reach the route handler. */
+export interface HumaRouteOptions {
+  /** Where the handler is mounted, for example `/api/huma` or `https://api.example.com/huma`. */
+  api: string;
+  headers?: HumaHeaders;
+  /** A custom fetch. Default: the global one. */
+  fetch?: typeof fetch;
+}
+
+export type HumaChatStatus = 'loading' | 'idle' | 'sending' | 'waiting' | 'stopping';
+
+export interface UseHumaChatOptions extends HumaRouteOptions {
+  /** An existing thread. Omit or pass null to start a new one on the first send. */
+  threadId?: string | null;
+  /** Default page context sent with every message. */
+  page?: PageContext;
+  /** Seconds each long-poll asks the server to hold. The handler caps it (`maxWait`). Default 25. */
+  wait?: number;
+  /** Milliseconds to wait for an answer before giving up with `answer_timeout`. Default 10 minutes. */
+  answerTimeout?: number;
+  /** Called once for each line that ends a wait: an answer, a stopped answer or a platform line. */
+  onAnswer?: (message: HumaChatMessage) => void;
+  onError?: (error: HumaRouteError) => void;
+}
+
+export interface SendOptions {
+  page?: PageContext;
+}
+
+/** Where a send landed. */
+export interface SendResult {
+  threadId: string;
+  messageId: string;
+}
+
+export interface UseHumaChatResult {
+  /** Oldest first, including the user's own message the moment it is sent. */
+  messages: HumaChatMessage[];
+  /** Resolves to where the message landed, or null when it was refused (see `error`). Never rejects. */
+  send: (text: string, opts?: SendOptions) => Promise<SendResult | null>;
+  /** Stops the huma's answer. The cut-short answer arrives with `stopped: true`. Never rejects. */
+  stop: () => Promise<void>;
+  status: HumaChatStatus;
+  /** The last failure, cleared on the next send. */
+  error: HumaRouteError | null;
+  /** The thread on screen. Set after the first send when started with no thread. */
+  threadId: string | null;
+}
+
+export interface UseHumaThreadsOptions extends HumaRouteOptions {
+  /** Load the list only when true. Default true. */
+  enabled?: boolean;
+}
+
+export interface UseHumaThreadsResult {
+  /** Newest activity first. */
+  threads: ThreadView[];
+  create: (opts?: { title?: string }) => Promise<ThreadView | null>;
+  rename: (threadId: string, title: string) => Promise<ThreadView | null>;
+  /** Archives the thread in HumaChat and drops it from the list. */
+  archive: (threadId: string) => Promise<boolean>;
+  refresh: () => Promise<void>;
+  status: 'loading' | 'idle';
+  error: HumaRouteError | null;
+}
+
+/**
+ * A failed call to the route handler. `code` is the handler's stable `error` code
+ * (`unauthorized`, `run_in_progress`, `rate_limited`, `daily_cap`, …) or one of this package's:
+ * `network_error` (no answer reached the browser), `invalid_response` (not the handler's JSON),
+ * `answer_timeout` (no answer within `answerTimeout`). Branch on `code`, never on `message`.
+ */
+export class HumaRouteError extends Error {
+  readonly code: string;
+  /** The HTTP status; 0 when no answer arrived. */
+  readonly status: number;
+  /** Seconds to wait before trying again, on `rate_limited` and `daily_cap`. */
+  readonly retryAfter: number | null;
+
+  constructor(init: { code: string; message: string; status: number; retryAfter?: number | null }) {
+    super(init.message);
+    this.name = 'HumaRouteError';
+    this.code = init.code;
+    this.status = init.status;
+    this.retryAfter = init.retryAfter ?? null;
+  }
+}

@@ -37,7 +37,7 @@ prefix is stripped from the user's own lines. Sender ids, app and service accoun
 reach the browser.
 
 Error codes: `invalid_request`, `message_too_long` (400) · `unauthorized` (401) · `not_found`
-(404) · `run_in_progress`, `thread_archived` (409) · `rate_limited`, `daily_cap` (429, with
+(404) · `run_in_progress`, `thread_archived`, `run_not_started` (409; a stop still too early after the retries) · `rate_limited`, `daily_cap` (429, with
 `retryAfter`) · `huma_unavailable` (502) · `not_configured` (503) · `internal_error` (500).
 
 Sending to an existing thread first reads it: archived → `thread_archived`, and with

@@ -28,3 +28,5 @@ jobs:
       - run: npm run build
       - run: npx publint packages/sdk
       - run: npx @arethetypeswrong/cli --pack packages/sdk
+      - run: npx publint packages/react
+      - run: npx @arethetypeswrong/cli --pack packages/react
