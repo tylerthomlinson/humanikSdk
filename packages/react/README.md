@@ -1,19 +1,19 @@
-# @humanik/react
+# @humanikio/react
 
 React hooks for a chat with a huma in your own app. They talk only to your server's route
-handler (`createHumaChatHandler` from `@humanik/sdk/server`); the Humanik API key stays on your
+handler (`createHumaChatHandler` from `@humanikio/sdk/server`); the Humanik API key stays on your
 server and never reaches the browser.
 
 ```
 browser (no key)              your server                         Humanik API
-@humanik/react  ──HTTP──▶     @humanik/sdk/server  ──▶ @humanik/sdk  ──▶  HumaChat
+@humanikio/react  ──HTTP──▶     @humanikio/sdk/server  ──▶ @humanikio/sdk  ──▶  HumaChat
 useHumaChat, useHumaThreads   auth, ownership, limits, context
 ```
 
 Two hooks, nothing else: no components, no styles, no markdown. You render `messages` your own way.
 
 ```bash
-npm install @humanik/react
+npm install @humanikio/react
 ```
 
 React 18 or 19 (a peer dependency). No other dependency.
@@ -23,7 +23,7 @@ React 18 or 19 (a peer dependency). No other dependency.
 ```tsx
 'use client';
 import { useState } from 'react';
-import { useHumaChat } from '@humanik/react';
+import { useHumaChat } from '@humanikio/react';
 
 export function HelpChat() {
   const { messages, send, stop, status, error } = useHumaChat({ api: '/api/huma' });

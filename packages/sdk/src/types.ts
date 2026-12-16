@@ -1,5 +1,5 @@
 /**
- * Public types of @humanik/sdk (spec docs/specs/v1.md sections 4.1 to 4.4). These are the
+ * Public types of @humanikio/sdk (spec docs/specs/v1.md sections 4.1 to 4.4). These are the
  * contract: changing a name or shape here is a semver decision (docs/releasing.md).
  */
 

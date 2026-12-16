@@ -1,7 +1,7 @@
 /**
- * Public types of @humanik/react (spec docs/specs/v1.md section 6). The wire shapes
- * (`ThreadView`, `MessageView`) are the route handler's (`@humanik/sdk/server`, spec 5.2):
- * this package has no dependency on @humanik/sdk, so they are declared again here.
+ * Public types of @humanikio/react (spec docs/specs/v1.md section 6). The wire shapes
+ * (`ThreadView`, `MessageView`) are the route handler's (`@humanikio/sdk/server`, spec 5.2):
+ * this package has no dependency on @humanikio/sdk, so they are declared again here.
  * TWIN: packages/sdk/src/server/routes/threadRoutes.ts (ThreadView) and
  * packages/sdk/src/server/services/messageView.ts (MessageView). Change both together.
  */

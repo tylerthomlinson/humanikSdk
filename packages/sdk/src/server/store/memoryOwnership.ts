@@ -9,7 +9,7 @@ function productionWarning(name: string) {
   const g = globalThis as { process?: { env?: Record<string, string | undefined> } };
   if (g.process?.env?.NODE_ENV === 'production') {
     console.warn(
-      `[@humanik/sdk/server] ${name}() keeps state in process memory and is lost on restart; use a database adapter in production.`,
+      `[@humanikio/sdk/server] ${name}() keeps state in process memory and is lost on restart; use a database adapter in production.`,
     );
   }
 }

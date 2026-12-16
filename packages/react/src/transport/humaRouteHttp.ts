@@ -1,5 +1,5 @@
 /**
- * UP: browser → the developer's route handler (`@humanik/sdk/server`), over HTTP at `api`.
+ * UP: browser → the developer's route handler (`@humanikio/sdk/server`), over HTTP at `api`.
  * One function per route in spec 5.2. Unwraps `{ success: true, data }` and turns
  * `{ success: false, error }` into a HumaRouteError with the stable code. No retries here: the
  * callers decide (a send is never retried; reads and stops may be).

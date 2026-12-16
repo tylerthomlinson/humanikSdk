@@ -1,4 +1,4 @@
-// Public entry for @humanik/sdk/server: re-exports only, no logic (codeLayout rule 10).
+// Public entry for @humanikio/sdk/server: re-exports only, no logic (codeLayout rule 10).
 // The Next.js and Express adapters are subpaths of their own (`/server/next`, `/server/express`)
 // so they are not loaded by an import that does not ask for them.
 

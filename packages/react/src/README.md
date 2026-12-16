@@ -1,4 +1,4 @@
-# @humanik/react source
+# @humanikio/react source
 
 Spec: `docs/specs/v1.md` section 6. The routes it calls: spec 5.2 (`packages/sdk/src/server/`).
 

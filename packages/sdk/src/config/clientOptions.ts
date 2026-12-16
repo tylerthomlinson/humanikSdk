@@ -25,7 +25,7 @@ export function resolveClientOptions(opts: ClientOptions = {}): ResolvedClientOp
   if (isBrowser()) {
     throw new HumanikError(
       'The Humanik SDK runs on a server only: in a browser the API key would be visible to anyone. ' +
-        'Call your own server route (for example with @humanik/sdk/server and @humanik/react).',
+        'Call your own server route (for example with @humanikio/sdk/server and @humanikio/react).',
     );
   }
 

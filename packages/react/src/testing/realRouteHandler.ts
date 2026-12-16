@@ -1,5 +1,5 @@
 /**
- * The real `createHumaChatHandler` from @humanik/sdk/server, with the fake HumaChat platform
+ * The real `createHumaChatHandler` from @humanikio/sdk/server, with the fake HumaChat platform
  * behind it, served to the hooks through a `fetch` function. The hooks' tests therefore run
  * against the real wire contract (spec 5.2), not a copy of it. Not published.
  */
@@ -63,7 +63,7 @@ export function realRouteHandler(opts: Partial<HumaChatHandlerOptions> & { user?
 }
 
 /**
- * @humanik/sdk refuses to start in a browser, and jsdom looks like one. The test client is
+ * @humanikio/sdk refuses to start in a browser, and jsdom looks like one. The test client is
  * made with `document` hidden for that one moment; nothing else in the SDK checks.
  */
 function serverClient(platformFetch: typeof fetch): Humanik {

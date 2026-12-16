@@ -1,7 +1,7 @@
 # humanikSdk
 
 TypeScript SDKs for putting a huma in a customer's app through HumaChat:
-`@humanik/sdk` (server client, plus the route handler at `@humanik/sdk/server`) and `@humanik/react`
+`@humanikio/sdk` (server client, plus the route handler at `@humanikio/sdk/server`) and `@humanikio/react`
 (hooks). Two packages: the handler is a subpath, not its own package (decided 2026-12-11).
 The parent `~/Desktop/humanik/CLAUDE.md` also applies (push-notes, closing protocol, code layout).
 
@@ -30,7 +30,7 @@ Customers never compile our TypeScript; Node runs `dist/`. Built with `tsup`. De
 
 ## Rules for code here
 
-- **The API key never reaches a browser.** `@humanik/sdk` (client and `/server`) refuses to run in
+- **The API key never reaches a browser.** `@humanikio/sdk` (client and `/server`) refuses to run in
   one, and there is no option to allow it.
 - **The browser never sets the huma's instructions, tools or rules.** The huma is set up in the
   console. The browser sends text and the context the server handler allows.

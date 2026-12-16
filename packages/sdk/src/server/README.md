@@ -1,20 +1,20 @@
-# @humanik/sdk/server
+# @humanikio/sdk/server
 
 `createHumaChatHandler()`: one route on the developer's server that gives each signed-in end user
 their own HumaChat threads, with limits. Spec: `docs/specs/v1.md` section 5.
 
 ```
 browser (no key)          this handler                      Humanik API
-@humanik/react ──HTTP──▶  auth, ownership, limits, context ─▶ @humanik/sdk ──▶ /group-chats/...
+@humanikio/react ──HTTP──▶  auth, ownership, limits, context ─▶ @humanikio/sdk ──▶ /group-chats/...
 ```
 
 Web standard in and out: `handler.handle(request: Request): Promise<Response>` works on Node 20+,
-Bun, Deno and edge runtimes. Adapters: `@humanik/sdk/server/next` (`toNextRoute`) and
-`@humanik/sdk/server/express` (`toExpressRouter`, a middleware — Express stays the developer's
+Bun, Deno and edge runtimes. Adapters: `@humanikio/sdk/server/next` (`toNextRoute`) and
+`@humanikio/sdk/server/express` (`toExpressRouter`, a middleware — Express stays the developer's
 dependency). An adapter passes its own request as `handle(request, native)`, and `auth` gets it
 second: on Express that is `req`, so `req.user` from sign-in middleware can be read.
 
-## The routes (the wire contract with @humanik/react)
+## The routes (the wire contract with @humanikio/react)
 
 All under the mount path. Every answer is `{ success: true, data }` or
 `{ success: false, error: <code>, message }`; branch on `error`, never on `message`.
@@ -63,8 +63,8 @@ HumaChat is never retried.
 | `services/jsonBody.ts` | Reading and validating the request body |
 | `services/contextLine.ts` | The `[humanik-context]` wrapper, applied on send, stripped on the way back |
 | `services/messageView.ts` | `Message` → `MessageView`, roles and the strip |
-| `adapters/next.ts` | `@humanik/sdk/server/next` |
-| `adapters/express.ts` | `@humanik/sdk/server/express` |
+| `adapters/next.ts` | `@humanikio/sdk/server/next` |
+| `adapters/express.ts` | `@humanikio/sdk/server/express` |
 
 ## OwnershipStore in a real database
 
@@ -73,7 +73,7 @@ production). In production the store needs a database. Two shapes, about 30 line
 
 ```ts
 // Firestore
-import type { OwnershipStore } from '@humanik/sdk/server';
+import type { OwnershipStore } from '@humanikio/sdk/server';
 
 export function firestoreOwnership(db: import('firebase-admin/firestore').Firestore): OwnershipStore {
   const user = (userId: string) => db.collection('humaUsers').doc(userId).collection('humaThreads');
@@ -86,7 +86,7 @@ export function firestoreOwnership(db: import('firebase-admin/firestore').Firest
     },
     async list(userId) {
       const snap = await user(userId).get();
-      return snap.docs.map((d) => d.data() as import('@humanik/sdk/server').OwnershipEntry);
+      return snap.docs.map((d) => d.data() as import('@humanikio/sdk/server').OwnershipEntry);
     },
     async rename(userId, threadId, title) {
       await user(userId).doc(threadId).update({ title });
@@ -103,7 +103,7 @@ export function firestoreOwnership(db: import('firebase-admin/firestore').Firest
 
 ```ts
 // Postgres
-import type { OwnershipStore } from '@humanik/sdk/server';
+import type { OwnershipStore } from '@humanikio/sdk/server';
 
 export function postgresOwnership(pool: import('pg').Pool): OwnershipStore {
   return {

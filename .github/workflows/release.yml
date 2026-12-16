@@ -10,7 +10,7 @@ on:
 # 2. "Publish" — when that PR merges, publishes the bumped packages to npm.
 #
 # Publishing uses an npm token in the repo secret NPM_TOKEN (a granular token for the
-# @humanik scope, publish-only), passed as NODE_AUTH_TOKEN to the .npmrc setup-node
+# @humanikio scope, publish-only), passed as NODE_AUTH_TOKEN to the .npmrc setup-node
 # writes. Each publish carries npm provenance, and the packed tarballs are attested
 # with Sigstore (actions/attest-build-provenance) before they are published.
 #

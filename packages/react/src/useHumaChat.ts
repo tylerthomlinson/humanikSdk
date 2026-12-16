@@ -1,6 +1,6 @@
 /**
  * `useHumaChat` (spec 6.1): one thread's messages, send, stop and status, over the route
- * handler's routes (`@humanik/sdk/server`, spec 5.2).
+ * handler's routes (`@humanikio/sdk/server`, spec 5.2).
  *
  *   const { messages, send, stop, status, error, threadId } = useHumaChat({ api: '/api/huma' });
  *

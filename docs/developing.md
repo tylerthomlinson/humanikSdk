@@ -7,18 +7,18 @@ humanikSdk/
   CLAUDE.md            rules for agents working here
   docs/                these pages
   packages/
-    sdk/               @humanik/sdk     server client for the Humanik API
-                       @humanik/sdk/server (+ /next, /express)  route handler, in sdk/src/server/
-    react/             @humanik/react   hooks (talks only to the handler's routes)
+    sdk/               @humanikio/sdk     server client for the Humanik API
+                       @humanikio/sdk/server (+ /next, /express)  route handler, in sdk/src/server/
+    react/             @humanikio/react   hooks (talks only to the handler's routes)
 ```
 
-One repo, two packages, npm workspaces. The route handler lives inside `@humanik/sdk` as the
+One repo, two packages, npm workspaces. The route handler lives inside `@humanikio/sdk` as the
 `/server` subpath: it adds no dependencies, and one version is simpler than two kept in step.
-`@humanik/react` is separate because it runs in the browser with `react` as a peer. The two are
-tested and released together, because the handler's wire format is what `@humanik/react` reads.
+`@humanikio/react` is separate because it runs in the browser with `react` as a peer. The two are
+tested and released together, because the handler's wire format is what `@humanikio/react` reads.
 
-The request path: browser (`@humanik/react`) → the customer's route (`@humanik/sdk/server`) → Humanik
-API (`@humanik/sdk`). The key lives only in the middle and right.
+The request path: browser (`@humanikio/react`) → the customer's route (`@humanikio/sdk/server`) → Humanik
+API (`@humanikio/sdk`). The key lives only in the middle and right.
 
 ## Where the contract comes from
 
