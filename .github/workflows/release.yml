@@ -9,10 +9,10 @@ on:
 #    versions, writes the CHANGELOGs and spends the changesets.
 # 2. "Publish" — when that PR merges, publishes the bumped packages to npm.
 #
-# Publishing uses an npm token in the repo secret NPM_TOKEN (a granular automation
-# token for the @humanik scope, publish-only). The repo is user-owned, so npm
-# trusted publishing (OIDC) is not available for it; if the repo ever moves to an
-# org, switch this job to `id-token: write` + OIDC and the token goes away.
+# Publishing uses an npm token in the repo secret NPM_TOKEN (a granular token for the
+# @humanik scope, publish-only), passed as NODE_AUTH_TOKEN to the .npmrc setup-node
+# writes. Each publish carries npm provenance, and the packed tarballs are attested
+# with Sigstore (actions/attest-build-provenance) before they are published.
 #
 # The "Version Packages" PR is made with a fine-grained PAT in the secret
 # CHANGESETS_TOKEN (repo access: this repo; Contents read+write, Pull requests
@@ -46,6 +46,11 @@ jobs:
     needs: version-packages
     if: always() && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, 'version packages') || contains(github.event.head_commit.message, 'Version Packages'))
     runs-on: ubuntu-latest
+    # id-token: the Sigstore attestation below and npm provenance. attestations: store it.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,13 +59,26 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          # Writes an .npmrc that reads NODE_AUTH_TOKEN; without it npm publish has no login.
+          registry-url: https://registry.npmjs.org
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
       - run: npx publint packages/sdk
       - run: npx @arethetypeswrong/cli --pack packages/sdk
+      - run: npx publint packages/react
+      - run: npx @arethetypeswrong/cli --pack packages/react
+      # appsAndInstallers.md: an npm-only library packs its tarballs and attests them here.
+      - name: Pack the tarballs
+        run: mkdir -p packs && npm pack --workspaces --pack-destination packs
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: packs/*.tgz
       - name: Publish to npm
         run: npx changeset publish
         env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # npm provenance: works from a public repo on GitHub's runners with id-token: write.
+          NPM_CONFIG_PROVENANCE: 'true'

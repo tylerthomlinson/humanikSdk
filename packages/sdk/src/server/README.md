@@ -11,7 +11,8 @@ browser (no key)          this handler                      Humanik API
 Web standard in and out: `handler.handle(request: Request): Promise<Response>` works on Node 20+,
 Bun, Deno and edge runtimes. Adapters: `@humanik/sdk/server/next` (`toNextRoute`) and
 `@humanik/sdk/server/express` (`toExpressRouter`, a middleware — Express stays the developer's
-dependency).
+dependency). An adapter passes its own request as `handle(request, native)`, and `auth` gets it
+second: on Express that is `req`, so `req.user` from sign-in middleware can be read.
 
 ## The routes (the wire contract with @humanik/react)
 
@@ -74,7 +75,7 @@ production). In production the store needs a database. Two shapes, about 30 line
 // Firestore
 import type { OwnershipStore } from '@humanik/sdk/server';
 
-export function firestoreOwnership(db: import('firebase-admin').db.Database): OwnershipStore {
+export function firestoreOwnership(db: import('firebase-admin/firestore').Firestore): OwnershipStore {
   const user = (userId: string) => db.collection('humaUsers').doc(userId).collection('humaThreads');
   return {
     async add(userId, thread) {
@@ -115,7 +116,7 @@ export function postgresOwnership(pool: import('pg').Pool): OwnershipStore {
     },
     async owns(userId, threadId) {
       const r = await pool.query('SELECT 1 FROM huma_threads WHERE user_id = $1 AND id = $2', [userId, threadId]);
-      return r.rowCount > 0;
+      return (r.rowCount ?? 0) > 0;
     },
     async list(userId) {
       const r = await pool.query(

@@ -5,6 +5,8 @@
  *
  *   const handler = createHumaChatHandler({ humaId, auth, ownership });
  *   handler.handle(request);
+ *
+ * An adapter may pass its own request as `handle(request, native)`; `auth` gets it second.
  */
 
 import { Humanik } from '../humanikClient.js';
@@ -28,7 +30,7 @@ import { failResponse } from './services/jsonResponses.js';
 
 export type WhenBusy = 'refuse' | 'queue';
 
-export interface HumaChatHandlerOptions {
+export interface HumaChatHandlerOptions<TNative = unknown> {
   /** The huma these threads talk to. */
   humaId: string;
   /** A ready client; or apiKey / workspaceId / baseURL and the handler builds one (env defaults apply). */
@@ -36,8 +38,11 @@ export interface HumaChatHandlerOptions {
   apiKey?: string;
   workspaceId?: string;
   baseURL?: string;
-  /** The signed-in end user's id; null means not signed in → 401. */
-  auth: EndUserAuth;
+  /**
+   * The signed-in end user's id; null means not signed in → 401. The second argument is the
+   * framework's own request when the adapter has one (Express: its `req`), else undefined.
+   */
+  auth: EndUserAuth<TNative>;
   /** Who owns which thread. Required: there is no silent default in production. */
   ownership: OwnershipStore;
   limits?: {
@@ -57,13 +62,16 @@ export interface HumaChatHandlerOptions {
   onError?: (err: unknown, req: Request) => void;
 }
 
-export interface HumaChatHandler {
-  handle(request: Request): Promise<Response>;
+export interface HumaChatHandler<TNative = unknown> {
+  /** `native` is passed to `auth` as its second argument; adapters fill it in. */
+  handle(request: Request, native?: TNative): Promise<Response>;
 }
 
 const DEFAULT_LIMITS: RouteLimits = { maxChars: 4000, perMinute: 6, perDay: 100 };
 
-export function createHumaChatHandler(opts: HumaChatHandlerOptions): HumaChatHandler {
+export function createHumaChatHandler<TNative = unknown>(
+  opts: HumaChatHandlerOptions<TNative>,
+): HumaChatHandler<TNative> {
   const limiter = opts.limiter ?? memoryLimiter();
   const whenBusy: WhenBusy = opts.whenBusy ?? 'refuse';
   const limits: RouteLimits = {
@@ -76,7 +84,7 @@ export function createHumaChatHandler(opts: HumaChatHandlerOptions): HumaChatHan
   let cachedClient: Humanik | null = opts.client ?? null;
 
   return {
-    async handle(request) {
+    async handle(request, native) {
       const report = (err: unknown) => {
         try {
           opts.onError?.(err, request);
@@ -104,7 +112,7 @@ export function createHumaChatHandler(opts: HumaChatHandlerOptions): HumaChatHan
           }
         }
 
-        const userId = await endUserId(opts.auth, request);
+        const userId = await endUserId(opts.auth, request, native);
         if (userId === null) return failResponse(401, 'unauthorized', 'Sign in first.');
 
         const url = new URL(request.url);

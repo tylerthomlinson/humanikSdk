@@ -9,6 +9,11 @@
  * Works with or without a body parser: a parsed `req.body` (string or object) is used,
  * otherwise the raw stream is read. When the browser goes away before the answer (`res` closes
  * unfinished), the Request's signal fires, so a held long-poll to HumaChat is let go at once.
+ *
+ * Express's own `req` reaches `auth` as its second argument, so sign-in middleware that sets
+ * `req.user` (or a session) can be read there:
+ *
+ *   createHumaChatHandler<express.Request>({ auth: (_request, req) => req?.user?.id ?? null, ... })
  */
 
 import type { HumaChatHandler } from '../humaChatHandler.js';
@@ -32,8 +37,10 @@ interface ExpressLikeResponse {
   end(body?: string): unknown;
 }
 
-export function toExpressRouter(handler: HumaChatHandler) {
-  return async function humaChatMiddleware(req: ExpressLikeRequest, res: ExpressLikeResponse): Promise<void> {
+export function toExpressRouter<TReq extends ExpressLikeRequest = ExpressLikeRequest>(
+  handler: HumaChatHandler<TReq>,
+) {
+  return async function humaChatMiddleware(req: TReq, res: ExpressLikeResponse): Promise<void> {
     const host = req.get('host') ?? 'localhost';
     const url = new URL(req.url ?? '/', `${req.protocol ?? 'http'}://${Array.isArray(host) ? host[0] : host}`);
 
@@ -58,7 +65,7 @@ export function toExpressRouter(handler: HumaChatHandler) {
     });
     const request = new Request(url, { method: req.method, headers, body, signal: gone.signal });
 
-    const response = await handler.handle(request);
+    const response = await handler.handle(request, req);
     const text = await response.text();
     res.status(response.status);
     response.headers.forEach((value, name) => res.setHeader(name, value));
