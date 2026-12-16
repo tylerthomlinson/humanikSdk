@@ -2,6 +2,15 @@
   "name": "@humanikio/react",
   "version": "0.1.0",
   "description": "React hooks for a chat with a huma, talking to the @humanikio/sdk/server route handler.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tylerthomlinson/humanikSdk.git",
+    "directory": "packages/react"
+  },
+  "homepage": "https://docs.humanik.io/docs/sdks",
+  "bugs": {
+    "url": "https://github.com/tylerthomlinson/humanikSdk/issues"
+  },
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
