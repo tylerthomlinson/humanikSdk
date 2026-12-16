@@ -7,7 +7,8 @@
  *   app.use('/api/huma', toExpressRouter(handler));
  *
  * Works with or without a body parser: a parsed `req.body` (string or object) is used,
- * otherwise the raw stream is read.
+ * otherwise the raw stream is read. When the browser goes away before the answer (`res` closes
+ * unfinished), the Request's signal fires, so a held long-poll to HumaChat is let go at once.
  */
 
 import type { HumaChatHandler } from '../humaChatHandler.js';
@@ -24,6 +25,9 @@ interface ExpressLikeRequest {
 
 interface ExpressLikeResponse {
   status(code: number): unknown;
+  /** Node's `close` event; optional so plain test doubles still type-check. */
+  on?(event: 'close', listener: () => void): unknown;
+  writableFinished?: boolean;
   setHeader(name: string, value: string): unknown;
   end(body?: string): unknown;
 }
@@ -48,7 +52,11 @@ export function toExpressRouter(handler: HumaChatHandler) {
       if (typeof value === 'string') headers.set(name, value);
       else if (Array.isArray(value)) for (const v of value) headers.append(name, v);
     }
-    const request = new Request(url, { method: req.method, headers, body });
+    const gone = new AbortController();
+    res.on?.('close', () => {
+      if (!res.writableFinished) gone.abort();
+    });
+    const request = new Request(url, { method: req.method, headers, body, signal: gone.signal });
 
     const response = await handler.handle(request);
     const text = await response.text();
