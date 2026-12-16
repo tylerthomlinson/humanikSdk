@@ -650,6 +650,25 @@ describe('toExpressRouter', () => {
     expect(api.calls.at(-1)!.body).toEqual({ name: 'Parsed' });
   });
 
+  it('aborts the request when the browser goes away before the answer', async () => {
+    let seen: AbortSignal | null = null;
+    const slow = {
+      handle: (request: Request) =>
+        new Promise<Response>((resolve) => {
+          seen = request.signal;
+          request.signal.addEventListener('abort', () => resolve(new Response('{}', { status: 400 })));
+        }),
+    };
+    const closeListeners: Array<() => void> = [];
+    const res = { ...expressRes(), writableFinished: false, on: (_e: string, cb: () => void) => closeListeners.push(cb) };
+    const done = toExpressRouter(slow)(expressReq({ method: 'GET', url: '/threads/T1/messages?after=m1&wait=25' }), res);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(seen!.aborted).toBe(false);
+    closeListeners.forEach((cb) => cb());
+    await done;
+    expect(seen!.aborted).toBe(true);
+  });
+
   it('answers the handler error shape', async () => {
     const { handler } = setup();
     const middleware = toExpressRouter(handler);
