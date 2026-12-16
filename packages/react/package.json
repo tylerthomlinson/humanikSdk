@@ -1,6 +1,6 @@
 {
   "name": "@humanik/react",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "React hooks for a chat with a huma, talking to the @humanik/sdk/server route handler.",
   "type": "module",
   "main": "./dist/index.cjs",
