@@ -3,7 +3,7 @@
  * every error code, the limits, the context line, and the two adapters.
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Humanik } from '../humanikClient.js';
 import { FakeHumanikApi, HUMA_ID, apiMessage, fail, ok } from '../testing/fakeHumanikApi.js';
 import { createHumaChatHandler, type HumaChatHandlerOptions } from './humaChatHandler.js';
@@ -439,6 +439,23 @@ describe('stop', () => {
 
     const r = await call('POST', '/threads/T1/stop');
     expect(r.json.data).toEqual({ stopped: false });
+  });
+
+  it('answers 409 run_not_started when the answer has still not started after the retries', async () => {
+    vi.useFakeTimers();
+    try {
+      const { call, ownership, api } = setup();
+      await seed(ownership);
+      api.reply(fail(409, 'Run has not started yet'));
+
+      const pending = call('POST', '/threads/T1/stop');
+      await vi.advanceTimersByTimeAsync(6_000);
+      const r = await pending;
+      expect(r.status).toBe(409);
+      expect(r.json).toMatchObject({ success: false, error: 'run_not_started' });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -1,0 +1,87 @@
+/**
+ * UP: browser → the developer's route handler (`@humanik/sdk/server`), over HTTP at `api`.
+ * One function per route in spec 5.2. Unwraps `{ success: true, data }` and turns
+ * `{ success: false, error }` into a HumaRouteError with the stable code. No retries here: the
+ * callers decide (a send is never retried; reads and stops may be).
+ */
+
+import { HumaRouteError, type HumaRouteOptions, type MessageView, type PageContext, type ThreadStatus, type ThreadView } from '../types.js';
+
+export interface HumaRoutes {
+  listThreads(signal?: AbortSignal): Promise<ThreadView[]>;
+  createThread(title: string | undefined, signal?: AbortSignal): Promise<ThreadView>;
+  threadStatus(threadId: string, signal?: AbortSignal): Promise<{ status: ThreadStatus; archived: boolean }>;
+  renameThread(threadId: string, title: string, signal?: AbortSignal): Promise<ThreadView>;
+  archiveThread(threadId: string, signal?: AbortSignal): Promise<{ id: string; archived: true }>;
+  history(threadId: string, signal?: AbortSignal): Promise<{ messages: MessageView[]; nextCursor: string | null }>;
+  poll(threadId: string, after: string, wait: number, signal?: AbortSignal): Promise<{ messages: MessageView[]; timedOut: boolean }>;
+  send(threadId: string, text: string, page: PageContext | undefined, signal?: AbortSignal): Promise<{ threadId: string; messageId: string }>;
+  stop(threadId: string, signal?: AbortSignal): Promise<{ stopped: boolean }>;
+}
+
+/** `options` is read on every call, so a new headers function takes effect at once. */
+export function humaRouteHttp(options: () => HumaRouteOptions): HumaRoutes {
+  const enc = encodeURIComponent;
+
+  async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+    const o = options();
+    const doFetch = o.fetch ?? globalThis.fetch;
+    const extra = typeof o.headers === 'function' ? await o.headers() : (o.headers ?? {});
+    const headers: Record<string, string> = { accept: 'application/json', ...extra };
+    if (body !== undefined) headers['content-type'] = 'application/json';
+
+    let res: Response;
+    try {
+      res = await doFetch(`${o.api.replace(/\/+$/, '')}${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal,
+      });
+    } catch (err) {
+      if (isAbort(err, signal)) throw err;
+      throw new HumaRouteError({ code: 'network_error', message: 'The chat server could not be reached.', status: 0 });
+    }
+
+    let json: unknown;
+    try {
+      json = await res.json();
+    } catch (err) {
+      if (isAbort(err, signal)) throw err;
+      json = undefined;
+    }
+    const env = json as { success?: unknown; data?: unknown; error?: unknown; message?: unknown; retryAfter?: unknown } | undefined;
+    if (res.ok && env?.success === true) return env.data as T;
+    if (env && env.success === false && typeof env.error === 'string') {
+      throw new HumaRouteError({
+        code: env.error,
+        message: typeof env.message === 'string' ? env.message : env.error,
+        status: res.status,
+        retryAfter: typeof env.retryAfter === 'number' ? env.retryAfter : null,
+      });
+    }
+    throw new HumaRouteError({
+      code: 'invalid_response',
+      message: `The chat route answered ${res.status} without the handler's JSON. Is \`api\` the handler's mount path?`,
+      status: res.status,
+    });
+  }
+
+  return {
+    listThreads: (signal) => call('GET', '/threads', undefined, signal),
+    createThread: (title, signal) => call('POST', '/threads', title === undefined ? {} : { title }, signal),
+    threadStatus: (id, signal) => call('GET', `/threads/${enc(id)}`, undefined, signal),
+    renameThread: (id, title, signal) => call('PATCH', `/threads/${enc(id)}`, { title }, signal),
+    archiveThread: (id, signal) => call('DELETE', `/threads/${enc(id)}`, undefined, signal),
+    history: (id, signal) => call('GET', `/threads/${enc(id)}/messages`, undefined, signal),
+    poll: (id, after, wait, signal) =>
+      call('GET', `/threads/${enc(id)}/messages?after=${enc(after)}&wait=${wait}`, undefined, signal),
+    send: (id, text, page, signal) => call('POST', `/threads/${enc(id)}/messages`, page ? { text, page } : { text }, signal),
+    stop: (id, signal) => call('POST', `/threads/${enc(id)}/stop`, undefined, signal),
+  };
+}
+
+/** True for the error a fetch throws when its signal fires. */
+export function isAbort(err: unknown, signal?: AbortSignal): boolean {
+  return signal?.aborted === true || (err as { name?: unknown } | null)?.name === 'AbortError';
+}

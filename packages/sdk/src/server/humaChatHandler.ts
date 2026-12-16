@@ -15,6 +15,7 @@ import {
   HumanikError,
   NotFoundError,
   RateLimitError,
+  RunNotStartedYetError,
 } from '../errors/apiErrors.js';
 import { endUserId, type EndUserAuth } from './auth/endUser.js';
 import { memoryLimiter, type RateLimiter } from './concurrency/memoryLimiter.js';
@@ -230,13 +231,19 @@ type RouteAction =
 
 /**
  * The error table in spec section 5.2. HumaChat's own 429 surfaces as rate_limited, its 404 as
- * not_found; everything else from the platform is huma_unavailable. A client abort is not the
+ * not_found; a stop that is still too early is run_not_started; everything else from the
+ * platform is huma_unavailable. A client abort is not the
  * platform's fault, so it answers invalid_request. Anything else is the developer's code.
  */
 function errorResponse(err: unknown, report: (e: unknown) => void): Response {
   report(err);
   if (err instanceof APIUserAbortError) {
     return failResponse(400, 'invalid_request', 'The request was aborted.');
+  }
+  if (err instanceof RunNotStartedYetError) {
+    // A stop sent in the first moment after a send, still too early after the client's own
+    // retries: the browser may try again (spec 5.2), so it is not the platform failing.
+    return failResponse(409, 'run_not_started', 'The answer has not started yet. Try stop again in a moment.');
   }
   if (err instanceof APIError) {
     if (err instanceof RateLimitError) {
