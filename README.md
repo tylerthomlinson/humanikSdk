@@ -16,10 +16,8 @@ The API key stays on the server.
 
 ## State
 
-The `@humanikio/sdk` client and the `@humanikio/sdk/server` route handler are built and tested
-(97 tests against a fake API, live-accepted with TradeStep StepBot); `@humanikio/react` is the
-next part. Not on npm yet — first release 0.1.0, behind the Changesets workflow in
-`.github/workflows/release.yml`. What v1 ships: [docs/specs/v1.md](docs/specs/v1.md)
+Both packages are on npm at 0.1.0 (published 2026-12-16 with provenance, by the Changesets
+workflow in `.github/workflows/release.yml`). TradeStep StepBot runs on them in production. What v1 ships: [docs/specs/v1.md](docs/specs/v1.md)
 (approved). How we develop and release: [docs/](docs/README.md). API reference the client
 follows: `humanikDocs/openapi/humachat.yaml` and
 `humanikDocs/content/docs/humachat/apps.mdx`.
