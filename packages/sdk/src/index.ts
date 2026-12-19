@@ -6,6 +6,24 @@ export type { ThreadsResource } from './humachat/threadsResource.js';
 export type { MessagesResource } from './humachat/messagesResource.js';
 export type { HumachatResource } from './humachat/humachatResource.js';
 export type { StopOptions } from './humachat/actions/stopThread.js';
+export type { NamespacesResource } from './namespaces/namespacesResource.js';
+export type { NamespaceHandle, RunSqlOptions } from './namespaces/namespaceHandle.js';
+export type { TableHandle, RowsResource } from './namespaces/tableHandle.js';
+export type {
+  Namespace,
+  TableSummary,
+  Column,
+  Row,
+  RowFilters,
+  RowPage,
+  ListRowsParams,
+  InsertManyResult,
+  SqlValue,
+  SqlResult,
+  SearchParams,
+  SearchMatch,
+  SearchResult,
+} from './namespaces/namespacesApiShapes.js';
 export {
   HumanikError,
   APIError,
