@@ -7,12 +7,15 @@
  *   export const { GET, POST, PATCH, DELETE } = toNextRoute(handler);
  */
 
-import type { HumaChatHandler } from '../humaChatHandler.js';
+/** Any handler here: `createHumaChatHandler` or `createDataHandler`. */
+export interface WebRouteHandler {
+  handle(request: Request): Promise<Response>;
+}
 
 /** Next 15 resolves `params` as a promise; Next 14 passes it directly. */
 type NextParams = { path?: string[] } | Promise<{ path?: string[] }>;
 
-export function toNextRoute(handler: HumaChatHandler): {
+export function toNextRoute(handler: WebRouteHandler): {
   GET: (req: Request, ctx?: { params: NextParams }) => Promise<Response>;
   POST: (req: Request, ctx?: { params: NextParams }) => Promise<Response>;
   PATCH: (req: Request, ctx?: { params: NextParams }) => Promise<Response>;

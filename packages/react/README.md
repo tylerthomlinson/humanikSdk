@@ -1,8 +1,9 @@
 # @humanikio/react
 
-React hooks for a chat with a huma in your own app. They talk only to your server's route
-handler (`createHumaChatHandler` from `@humanikio/sdk/server`); the Humanik API key stays on your
-server and never reaches the browser.
+React hooks for a chat with a huma in your own app, and for reading and writing a namespace
+from your own app ([Data hooks](#data-hooks)). They talk only to your server's route handlers
+(`createHumaChatHandler` and `createDataHandler` from `@humanikio/sdk/server`); the Humanik API
+key stays on your server and never reaches the browser.
 
 ```
 browser (no key)              your server                         Humanik API
@@ -10,7 +11,7 @@ browser (no key)              your server                         Humanik API
 useHumaChat, useHumaThreads   auth, ownership, limits, context
 ```
 
-Two hooks, nothing else: no components, no styles, no markdown. You render `messages` your own way.
+Hooks, nothing else: no components, no styles, no markdown. You render `messages` your own way.
 
 ```bash
 npm install @humanikio/react
@@ -151,6 +152,80 @@ async function onSend(text: string) {
 | `network_error` | 0 | No answer reached the browser |
 | `invalid_response` | any | The answer was not the handler's JSON: check `api` |
 | `answer_timeout` | 0 | No answer within `answerTimeout` |
+
+## Data hooks
+
+Your server names the queries and mutations, and runs them as the signed-in user; the browser
+calls them by name with an input, never with SQL.
+
+```ts
+// app/api/data/[...path]/route.ts (server)
+import { createDataHandler, dataKit, DataError } from '@humanikio/sdk/server';
+import { toNextRoute } from '@humanikio/sdk/server/next';
+import { z } from 'zod';
+
+const { query, mutation, define } = dataKit<{ id: string; email: string }>();
+
+const data = define({
+  queries: {
+    myOrders: query({
+      input: z.object({ status: z.enum(['open', 'shipped']) }),
+      run: ({ ns, user, input }) =>
+        ns.sql<{ id: string; total: number }>`select id, total from orders
+          where customer_email = ${user.email} and status = ${input.status}`,
+    }),
+  },
+  mutations: {
+    cancelOrder: mutation({
+      input: z.object({ id: z.string() }),
+      run: async ({ ns, user, input }) => {
+        const r = await ns.sql`update orders set status = 'cancelled'
+          where id = ${input.id} and customer_email = ${user.email}`;
+        if (r.rowsAffected === 0) throw new DataError('not_found', 'No such order.', 404);
+        return { cancelled: input.id };
+      },
+    }),
+  },
+});
+export type AppData = typeof data;
+
+const handler = createDataHandler({
+  data,
+  namespaceId: process.env.ORDERS_NAMESPACE_ID!,
+  auth: async (req) => (await getSession(req))?.user ?? null,
+});
+export const { POST } = toNextRoute(handler);
+```
+
+```tsx
+// lib/data.ts (browser)
+import { createDataHooks } from '@humanikio/react';
+import type { AppData } from '@/app/api/data/[...path]/route';   // types only: no server code in the bundle
+export const { useQuery, useMutation, client, invalidate } = createDataHooks<AppData>({ api: '/api/data' });
+
+// a component
+const orders = useQuery('myOrders', { status: 'open' });
+const cancel = useMutation('cancelOrder', { invalidates: ['myOrders'] });
+orders.rows.map((o) => <Row key={o.id} order={o} onCancel={() => cancel.mutate({ id: o.id })} />);
+```
+
+`useQuery(name, input?, { enabled, refetchInterval })` returns `{ data, rows, status, isFetching,
+error, refetch }`. `status` is `loading` until the first answer, then `success` or `error`
+(`idle` while `enabled` is false). The last answer stays while a fresh one loads. Components
+asking the same name and input share one request.
+
+`useMutation(name, { invalidates, onSuccess })` returns `{ mutate, status, data, error, reset }`.
+`mutate(input)` resolves to the answer, or `null` with `error` set; it never rejects and is never
+retried. After a success, the queries named in `invalidates` load again.
+
+`client.query(name, input)` and `client.mutate(name, input)` are the same calls as plain promises
+that reject with a `DataRouteError`, for TanStack Query or code outside React.
+`createDataClient<AppData>({ api })` makes one without the hooks.
+
+Errors are a `DataRouteError` with `code`, `status`, `retryAfter` and, on `invalid_input`,
+`issues: [{ path, message }]`. Codes: `unauthorized` (401), `not_found` (404), `invalid_request`
+and `invalid_input` (400), `rate_limited` (429), `query_failed` and `mutation_failed` (500),
+`not_configured` (503), your own `DataError` codes, and `network_error` / `invalid_response`.
 
 ## Files
 

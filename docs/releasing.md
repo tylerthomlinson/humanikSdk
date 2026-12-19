@@ -38,7 +38,14 @@ pairs only with org-owned repos. If the repo ever moves to an org, switch `relea
 
 The "Version Packages" PR is opened with a fine-grained PAT in the secret `CHANGESETS_TOKEN`
 (repo access: this repo; Contents and Pull requests, read and write): a GITHUB_TOKEN on a
-user-owned repo is not permitted to create pull requests.
+user-owned repo is not permitted to create pull requests. The PR runs `npm run version-packages`:
+`changeset version`, then the package-lock refreshed to the new versions (`npm ci` in the publish
+job needs the two to agree).
+
+Until that secret exists, version by hand: on a branch, `npm run version-packages`, commit with a
+message that contains "version packages", PR, merge. The publish job runs on that commit. 0.1.0
+and 0.2.0 went out this way: the action's `version` input read `true`, which runs the shell
+command `true` (fixed 2026-12-19).
 
 ## Where things live
 

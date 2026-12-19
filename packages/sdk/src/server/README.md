@@ -1,7 +1,12 @@
 # @humanikio/sdk/server
 
-`createHumaChatHandler()`: one route on the developer's server that gives each signed-in end user
-their own HumaChat threads, with limits. Spec: `docs/specs/v1.md` section 5.
+Two handlers, each one route on the developer's server, Web standard in and out:
+
+- `createHumaChatHandler()`: each signed-in end user gets their own HumaChat threads, with
+  limits. Spec: `docs/specs/v1.md` section 5. Most of this page.
+- `createDataHandler()`: the app's named queries and mutations on a namespace, run as the
+  signed-in user, for `@humanikio/react`'s data hooks. Spec: `docs/specs/dataHooks.md`. See
+  "Data handler" below.
 
 ```
 browser (no key)          this handler                      Humanik API
@@ -63,8 +68,13 @@ HumaChat is never retried.
 | `services/jsonBody.ts` | Reading and validating the request body |
 | `services/contextLine.ts` | The `[humanik-context]` wrapper, applied on send, stripped on the way back |
 | `services/messageView.ts` | `Message` → `MessageView`, roles and the strip |
-| `adapters/next.ts` | `@humanikio/sdk/server/next` |
-| `adapters/express.ts` | `@humanikio/sdk/server/express` |
+| `adapters/next.ts` | `@humanikio/sdk/server/next`, for either handler |
+| `adapters/express.ts` | `@humanikio/sdk/server/express`, for either handler |
+| `dataHandler.ts` | Entry. `createDataHandler`, route matching, the gates in order, the error table |
+| `routes/dataRoutes.ts` | Check the input, run the query or mutation, cut the answer down |
+| `services/defineData.ts` | `dataKit<User>()`: `query`, `mutation`, `define` |
+| `services/inputSchema.ts` | The input check: a Standard Schema v1 (copied interface) or a function |
+| `services/dataError.ts` | `DataError`, a failure the developer answers as written |
 
 ## OwnershipStore in a real database
 
@@ -157,3 +167,19 @@ timestamptz, PRIMARY KEY (user_id, id))`.
 - The platform's own `429` surfaces as `rate_limited` with the API's `retryAfter`; a platform
   `404` as `not_found`; anything else from HumaChat is `huma_unavailable`, with the details only
   in `onError`.
+
+## Data handler
+
+```
+browser (no key)                  createDataHandler                         Humanik API
+useQuery('myOrders', input) ──▶   auth, name, limit, input check, run  ──▶   ns.sql → /sql/run
+```
+
+The browser sends a name and an input, never SQL. Routes: `POST /query/:name` answers
+`{ rows, rowCount, truncated }` only (never `executedSQL`); `POST /mutation/:name` answers the
+`run`'s own value, with an `SqlResult` cut to `{ rows, rowCount, rowsAffected }`. Checks in this
+order: `not_configured` (503) → `unauthorized` (401) → `not_found` (404; own keys only, so
+`toString` is never a query) → `invalid_request` (400) → `rate_limited` (429, per user, default
+120 a minute) → `invalid_input` (400, with `issues`) → `run`. A `DataError` goes through as
+written; Humanik's 429 as `rate_limited`; anything else is `query_failed` / `mutation_failed`
+(500), with Humanik's own text only in `onError`, because it names tables and columns.

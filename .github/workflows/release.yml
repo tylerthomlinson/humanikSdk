@@ -37,7 +37,9 @@ jobs:
       - run: npm ci
       - uses: changesets/action@v1
         with:
-          version: true
+          # `version` is the command the action runs. It once read `version: true`, which ran the
+          # shell command `true`, so 0.1.0 and 0.2.0 were versioned by hand.
+          version: npm run version-packages
           github-token: ${{ secrets.CHANGESETS_TOKEN || secrets.GITHUB_TOKEN }}
           commit: 'version packages'
           title: 'version packages'

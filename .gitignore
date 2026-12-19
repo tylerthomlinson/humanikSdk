@@ -5,3 +5,8 @@ dist/
 .env.*
 !.env.example
 .DS_Store
+
+# examples/: a linked node_modules, and what next dev writes
+examples/*/node_modules
+.next/
+next-env.d.ts

@@ -16,7 +16,10 @@
  *   createHumaChatHandler<express.Request>({ auth: (_request, req) => req?.user?.id ?? null, ... })
  */
 
-import type { HumaChatHandler } from '../humaChatHandler.js';
+/** Any handler here: `createHumaChatHandler` or `createDataHandler`. */
+export interface NativeRouteHandler<TReq> {
+  handle(request: Request, native?: TReq): Promise<Response>;
+}
 
 interface ExpressLikeRequest {
   method: string;
@@ -38,7 +41,7 @@ interface ExpressLikeResponse {
 }
 
 export function toExpressRouter<TReq extends ExpressLikeRequest = ExpressLikeRequest>(
-  handler: HumaChatHandler<TReq>,
+  handler: NativeRouteHandler<TReq>,
 ) {
   return async function humaChatMiddleware(req: TReq, res: ExpressLikeResponse): Promise<void> {
     const host = req.get('host') ?? 'localhost';
