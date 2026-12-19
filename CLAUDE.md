@@ -8,10 +8,12 @@ The parent `~/Desktop/humanik/CLAUDE.md` also applies (push-notes, closing proto
 ## Read first
 
 - `docs/README.md`: map of the dev docs (how we develop, package and release).
-- `docs/specs/v1.md`: what v1 ships. Code follows the spec; change the spec first.
+- `docs/specs/v1.md`: what v1 ships, and `docs/specs/namespaces.md` for the namespaces client.
+  Code follows the spec; change the spec first.
 - The API is defined by the **public** docs, not by hos-api's code:
   `~/Desktop/humanik/humanikDocs/openapi/humachat.yaml` and
-  `~/Desktop/humanik/humanikDocs/content/docs/humachat/apps.mdx`. Never import from hos-api.
+  `~/Desktop/humanik/humanikDocs/content/docs/humachat/apps.mdx`, and for namespaces
+  `~/Desktop/humanik/humanikDocs/openapi/namespaces.yaml`. Never import from hos-api.
 
 ## What we publish (decided 2026-12-11)
 

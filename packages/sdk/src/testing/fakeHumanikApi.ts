@@ -4,6 +4,7 @@
  */
 
 import { HumachatResource } from '../humachat/humachatResource.js';
+import { NamespacesResource } from '../namespaces/namespacesResource.js';
 import { HumanikApiHttp } from '../transport/humanikApiHttp.js';
 
 export interface RecordedCall {
@@ -67,6 +68,10 @@ export class FakeHumanikApi {
 
   humachat(overrides: Partial<ConstructorParameters<typeof HumanikApiHttp>[0]> = {}): HumachatResource {
     return new HumachatResource(this.http(overrides), 'ws_1', 5_000);
+  }
+
+  namespaces(overrides: Partial<ConstructorParameters<typeof HumanikApiHttp>[0]> = {}): NamespacesResource {
+    return new NamespacesResource(this.http(overrides), 'ws_1');
   }
 }
 

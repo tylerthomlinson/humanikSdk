@@ -8,5 +8,6 @@ How we build, package and release the Humanik TypeScript SDKs.
 | [packaging.md](packaging.md) | What goes into each npm package (ESM, CommonJS, types, source maps, `src/`) and why |
 | [releasing.md](releasing.md) | Versions, changesets, the two GitHub workflows, publishing to npm |
 | [specs/v1.md](specs/v1.md) | What v1 ships: every public method, type, route and hook |
+| [specs/namespaces.md](specs/namespaces.md) | The namespaces client (0.2.0): tables, rows, search, SQL with `params` |
 
 The order of work for any change: spec → code → tests → changeset → release.

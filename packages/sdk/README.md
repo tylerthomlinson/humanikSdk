@@ -40,6 +40,19 @@ The key needs `groupchat:send` and `groupchat:read` on the workspace and `huma:u
 SDK guide: https://docs.humanik.io/docs/sdks (the client, the route handler, every error).
 The HTTP flow underneath: https://docs.humanik.io/docs/humachat/apps
 
+## Namespaces: tables, rows and SQL
+
+```ts
+const ns = humanik.namespace(namespaceId);
+const { rows, truncated } = await ns.sql<Order>`select id, total from orders where customer_id = ${customerId}`;
+await ns.table('orders').rows.insert({ customer_id: customerId, total: 42 });
+const page = await ns.table('orders').rows.list({ limit: 20, filters: { status: 'open' } });
+```
+
+Each `${value}` in `ns.sql` is sent as `$1`, `$2` … with the value in `params`, never pasted
+into the SQL text. The key needs `datasource:read` on the namespace, and `datasource:manage` to
+write. A write is retried only on a 429. Guide: https://docs.humanik.io/docs/sdks/namespaces
+
 ## The route handler
 
 `@humanikio/sdk/server` is `createHumaChatHandler()`: one route on your server that gives each
