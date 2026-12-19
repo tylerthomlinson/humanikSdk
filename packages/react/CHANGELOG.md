@@ -1,5 +1,11 @@
 # @humanikio/react
 
+## 0.2.0
+
+### Minor Changes
+
+- 20778d3: Data hooks: `createDataHooks<AppData>({ api })` gives `useQuery`, `useMutation`, `client` and `invalidate`, typed from the server's own definition through `import type`. Calls the app's `createDataHandler` route by name, never with SQL. `createDataClient` gives the same calls as plain promises, and `DataRouteError` carries the stable code.
+
 ## 0.1.0
 
 ### Minor Changes
