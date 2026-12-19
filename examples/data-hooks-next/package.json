@@ -1,0 +1,22 @@
+{
+  "name": "data-hooks-next-example",
+  "private": true,
+  "description": "A Next.js page that lists and cancels the signed-in user's orders through @humanikio/react's data hooks.",
+  "scripts": {
+    "dev": "next dev --port 3010",
+    "dev:local-source": "HUMANIK_LOCAL_SOURCE=1 next dev --port 3010",
+    "seed": "node --env-file=.env.local scripts/seed.mjs"
+  },
+  "dependencies": {
+    "@humanikio/react": "^0.2.0",
+    "@humanikio/sdk": "^0.3.0",
+    "next": "^15.5.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.6.0"
+  }
+}

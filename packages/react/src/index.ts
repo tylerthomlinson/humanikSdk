@@ -3,6 +3,26 @@
 export { useHumaChat } from './useHumaChat.js';
 export { useHumaThreads } from './useHumaThreads.js';
 export { HumaRouteError } from './types.js';
+export { createDataHooks, createDataClient } from './createDataHooks.js';
+export type { DataHooks, DataClient } from './createDataHooks.js';
+export { DataRouteError } from './dataTypes.js';
+export type {
+  DataShape,
+  DataRouteOptions,
+  QueryName,
+  QueryInput,
+  QueryRow,
+  QueryData,
+  QueryStatus,
+  MutationName,
+  MutationInput,
+  MutationData,
+  MutationStatus,
+  UseQueryOptions,
+  UseQueryResult,
+  UseMutationOptions,
+  UseMutationResult,
+} from './dataTypes.js';
 export type {
   HumaChatMessage,
   HumaChatStatus,
