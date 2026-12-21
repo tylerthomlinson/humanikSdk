@@ -336,6 +336,16 @@ describe('the draft and a late answer', () => {
     await waitFor(() => expect(result.current.draft?.text).toBe('Halfway there.'));
   });
 
+  it('shows no draft on opening a working thread when draftInterval is 0', async () => {
+    const s = realRouteHandler();
+    const id = await seedOwned(s);
+    s.platform.seedUserLine(id, 'Asked before the reload', { working: true });
+    s.platform.write(id, 'Halfway there.');
+    const { result } = chat(s, { threadId: id, draftInterval: 0 });
+    await waitFor(() => expect(result.current.status).toBe('waiting'));
+    expect(result.current.draft).toBeNull();
+  });
+
   it('reads no status for the draft when draftInterval is 0', async () => {
     const s = realRouteHandler({ maxWait: 1 });
     const { result } = chat(s, { draftInterval: 0, wait: 1 });
