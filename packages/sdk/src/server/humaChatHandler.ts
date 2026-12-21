@@ -67,7 +67,9 @@ export interface HumaChatHandler<TNative = unknown> {
   handle(request: Request, native?: TNative): Promise<Response>;
 }
 
-const DEFAULT_LIMITS: RouteLimits = { maxChars: 4000, perMinute: 6, perDay: 100 };
+// maxChars stays well under hos-api's 1 MB request limit, so a long pasted prompt goes through.
+// The rate limits keep a public chat box from running up the account; raise them for staff apps.
+const DEFAULT_LIMITS: RouteLimits = { maxChars: 100_000, perMinute: 30, perDay: 1000 };
 
 export function createHumaChatHandler<TNative = unknown>(
   opts: HumaChatHandlerOptions<TNative>,
