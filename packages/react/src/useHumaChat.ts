@@ -284,7 +284,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
             x.waiting.add(open.id);
             x.cursor = newest.id;
             x.deadline = Date.now() + (optsRef.current.answerTimeout ?? DEFAULT_ANSWER_TIMEOUT_MS);
-            if (live.progress?.text) setDraft(live.progress);
+            if (live.progress?.text && (optsRef.current.draftInterval ?? DEFAULT_DRAFT_INTERVAL_MS) > 0) setDraft(live.progress);
             ensurePolling(x);
             ensureWatching(x);
           }
