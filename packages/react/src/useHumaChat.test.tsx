@@ -336,6 +336,37 @@ describe('the draft and a late answer', () => {
     await waitFor(() => expect(result.current.draft?.text).toBe('Halfway there.'));
   });
 
+  it('shows working on a thread the huma works in for someone else, then the new lines when it ends', async () => {
+    const s = realRouteHandler();
+    const id = await seedOwned(s);
+    // An old question that never got a linked answer: the new work is not for it.
+    s.platform.seedUserLine(id, 'Earlier question');
+    s.platform.answer(id, { content: 'Earlier answer' });
+    s.platform.startWork(id); // a schedule, or another caller
+    s.platform.write(id, 'Working on the report.');
+    const { result } = chat(s, { threadId: id, draftInterval: 20 });
+    await waitFor(() => expect(result.current.status).toBe('working'));
+    await waitFor(() => expect(result.current.draft?.text).toBe('Working on the report.'));
+
+    s.platform.answer(id, { content: 'The report is done.' });
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    expect(result.current.draft).toBeNull();
+    expect(result.current.messages.map((m) => m.content)).toEqual(['Earlier question', 'Earlier answer', 'The report is done.']);
+  });
+
+  it('still notices the end of that work when draftInterval is 0', async () => {
+    const s = realRouteHandler();
+    const id = await seedOwned(s);
+    s.platform.startWork(id);
+    s.platform.write(id, 'Hidden draft.');
+    const { result } = chat(s, { threadId: id, draftInterval: 0 });
+    await waitFor(() => expect(result.current.status).toBe('working'));
+    expect(result.current.draft).toBeNull();
+    s.platform.answer(id, { content: 'Done.' });
+    await waitFor(() => expect(result.current.status).toBe('idle'), { timeout: 8000 });
+    expect(result.current.messages.map((m) => m.content)).toEqual(['Done.']);
+  }, 15_000);
+
   it('shows no draft on opening a working thread when draftInterval is 0', async () => {
     const s = realRouteHandler();
     const id = await seedOwned(s);

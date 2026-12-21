@@ -76,6 +76,11 @@ export class FakeHumaChatPlatform {
     return id;
   }
 
+  /** The huma starts work in a thread that no user line asked for (a schedule, another caller). */
+  startWork(threadId: string): void {
+    this.threads.get(threadId)!.working = `sched_${++this.seq}`;
+  }
+
   /** The huma writes text it has not posted yet: the thread's `activity.progress` while it works. */
   write(threadId: string, text: string): void {
     this.threads.get(threadId)!.progress = { text, updatedAt: this.now() };
@@ -146,6 +151,11 @@ export class FakeHumaChatPlatform {
       new Response(JSON.stringify({ success: false, error }), { status, headers: { 'content-type': 'application/json' } });
 
     if (method === 'POST' && path === '/group-chats/pm') return okJson({ groupChat: { id: 'pm_1' } }, 201);
+
+    if (path === '/group-chats/pm_1/threads' && method === 'GET') {
+      const all = [...this.threads.values()].filter((t) => query.includeArchived === 'true' || !t.archived);
+      return okJson({ threads: all.map((t) => this.apiThread(t)) });
+    }
 
     if (path === '/group-chats/pm_1/threads' && method === 'POST') {
       const id = `T${++this.seq}`;

@@ -26,7 +26,7 @@ All under the mount path. Every answer is `{ success: true, data }` or
 
 | Route | Does |
 | --- | --- |
-| `GET /threads` | The user's threads, newest activity first. Ownership store only, no HumaChat call; every `status` is `idle` |
+| `GET /threads` | The user's threads, newest activity first, from the ownership store, each with its live `status` from one HumaChat thread list (`idle` for all if that call fails; no call for an empty list) |
 | `POST /threads` `{ title? }` | New thread, owned by the user (201) |
 | `GET /threads/:id` | Live status: `{ status, archived }` |
 | `PATCH /threads/:id` `{ title }` | Rename |

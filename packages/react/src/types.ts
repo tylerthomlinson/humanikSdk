@@ -21,7 +21,7 @@ export interface ThreadView {
   title: string;
   createdAt: string;
   lastMessageAt: string | null;
-  /** Always `idle` in the list; `GET /threads/:id` is the live status. */
+  /** Live from HumaChat with @humanikio/sdk 0.6.0 or later on the server: `working` or `queued` whoever started the work; `idle` if it could not be read. */
   status: ThreadStatus;
 }
 
@@ -66,7 +66,12 @@ export interface HumaRouteOptions {
   fetch?: typeof fetch;
 }
 
-export type HumaChatStatus = 'loading' | 'idle' | 'sending' | 'waiting' | 'stopping';
+/**
+ * `working` (since 0.4.0): the huma is working in this thread with no message of this user waiting
+ * for it, for example work a schedule or another caller started. A send now is refused with
+ * `run_in_progress` (unless the handler queues), so an app can show the huma as busy.
+ */
+export type HumaChatStatus = 'loading' | 'idle' | 'sending' | 'waiting' | 'working' | 'stopping';
 
 export interface UseHumaChatOptions extends HumaRouteOptions {
   /** An existing thread. Omit or pass null to start a new one on the first send. */
@@ -141,6 +146,11 @@ export interface HumaDraft {
 export interface UseHumaThreadsOptions extends HumaRouteOptions {
   /** Load the list only when true. Default true. */
   enabled?: boolean;
+  /**
+   * While any thread in the list is `working` or `queued`, read the list again this often, in ms,
+   * quietly (no `loading`), until every thread is idle. Default 10000. 0 turns it off.
+   */
+  statusInterval?: number;
 }
 
 export interface UseHumaThreadsResult {

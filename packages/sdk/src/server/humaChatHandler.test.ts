@@ -137,19 +137,39 @@ describe('routing and ownership', () => {
 });
 
 describe('threads', () => {
-  it('lists the user\'s threads newest activity first, from the store only', async () => {
+  it('lists the user\'s threads newest activity first, with each one\'s live status from one HumaChat list', async () => {
     const { call, ownership, api } = setup();
     await ownership.add('user_1', { id: 'T1', title: 'Older', createdAt: '2026-12-01T00:00:00Z' });
     await ownership.add('user_1', { id: 'T2', title: 'Newer', createdAt: '2026-12-02T00:00:00Z' });
     await ownership.touch('user_1', 'T1', '2026-12-10T00:00:00Z');
+    // T1 has the huma working (someone else's work counts too); T2 is idle; T9 is not this user's.
+    api.reply(ok({ threads: [
+      thread({ id: 'T1', activity: { [HUMA_ID]: { messageId: 'mX' } } }),
+      thread({ id: 'T2' }),
+      thread({ id: 'T9', activity: { [HUMA_ID]: { messageId: 'mY' } } }),
+    ] }));
 
     const r = await call('GET', '/threads');
     expect(r.status).toBe(200);
     expect(r.json.data).toEqual([
-      { id: 'T1', title: 'Older', createdAt: '2026-12-01T00:00:00Z', lastMessageAt: '2026-12-10T00:00:00Z', status: 'idle' },
+      { id: 'T1', title: 'Older', createdAt: '2026-12-01T00:00:00Z', lastMessageAt: '2026-12-10T00:00:00Z', status: 'working' },
       { id: 'T2', title: 'Newer', createdAt: '2026-12-02T00:00:00Z', lastMessageAt: '2026-12-02T00:00:00Z', status: 'idle' },
     ]);
+  });
+
+  it('makes no HumaChat call for an empty list', async () => {
+    const { call, api } = setup();
+    expect((await call('GET', '/threads')).json.data).toEqual([]);
     expect(api.calls).toHaveLength(0);
+  });
+
+  it('still lists the threads, all idle, when the live status cannot be read', async () => {
+    const { call, ownership, api } = setup();
+    await ownership.add('user_1', { id: 'T1', title: 'Only', createdAt: '2026-12-01T00:00:00Z' });
+    api.reply(fail(500, 'internal_error'));
+    const r = await call('GET', '/threads');
+    expect(r.status).toBe(200);
+    expect(r.json.data.map((t: any) => t.status)).toEqual(['idle']);
   });
 
   it('creates a thread and records the ownership', async () => {
@@ -187,7 +207,7 @@ describe('threads', () => {
     api.reply(threadOk(workingThread()));
 
     const r = await call('GET', '/threads/T1');
-    expect(r.json.data).toEqual({ status: 'working', archived: false, progress: null });
+    expect(r.json.data).toEqual({ status: 'working', archived: false, progress: null, workingOn: ['m1'], queued: [] });
   });
 
   it('passes the huma\'s text so far through as progress', async () => {
@@ -197,7 +217,7 @@ describe('threads', () => {
     api.reply(threadOk(thread({ activity: { [HUMA_ID]: { messageId: 'm1', progress } } })));
 
     const r = await call('GET', '/threads/T1');
-    expect(r.json.data).toEqual({ status: 'working', archived: false, progress });
+    expect(r.json.data).toEqual({ status: 'working', archived: false, progress, workingOn: ['m1'], queued: [] });
   });
 
   it('renames the thread in HumaChat and in the user\'s list', async () => {
