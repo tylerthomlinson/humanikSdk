@@ -161,7 +161,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
             continue; // the next turn asks again; the long-poll still brings the answer
           }
           if (!current()) break;
-          if (live.progress?.text) setDraft(live.progress);
+          if (live.progress?.text && (optsRef.current.draftInterval ?? DEFAULT_DRAFT_INTERVAL_MS) > 0) setDraft(live.progress);
           if (x.late && live.status === 'idle') {
             // The huma is done: read the thread, which settles the wait if its answer is there.
             try {
