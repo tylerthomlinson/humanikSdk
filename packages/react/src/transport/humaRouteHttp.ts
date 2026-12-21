@@ -5,12 +5,13 @@
  * callers decide (a send is never retried; reads and stops may be).
  */
 
-import { HumaRouteError, type HumaRouteOptions, type MessageView, type PageContext, type ThreadStatus, type ThreadView } from '../types.js';
+import { HumaRouteError, type HumaDraft, type HumaRouteOptions, type MessageView, type PageContext, type ThreadStatus, type ThreadView } from '../types.js';
 
 export interface HumaRoutes {
   listThreads(signal?: AbortSignal): Promise<ThreadView[]>;
   createThread(title: string | undefined, signal?: AbortSignal): Promise<ThreadView>;
-  threadStatus(threadId: string, signal?: AbortSignal): Promise<{ status: ThreadStatus; archived: boolean }>;
+  /** `progress`: the huma's text so far; absent from a handler older than 0.4.0. */
+  threadStatus(threadId: string, signal?: AbortSignal): Promise<{ status: ThreadStatus; archived: boolean; progress?: HumaDraft | null }>;
   renameThread(threadId: string, title: string, signal?: AbortSignal): Promise<ThreadView>;
   archiveThread(threadId: string, signal?: AbortSignal): Promise<{ id: string; archived: true }>;
   history(threadId: string, signal?: AbortSignal): Promise<{ messages: MessageView[]; nextCursor: string | null }>;

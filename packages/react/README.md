@@ -61,7 +61,8 @@ another one (then send a token in `headers`, see below).
 | `headers` | optional | An object, or a function (may be async) called before every request, for example `async () => ({ Authorization: \`Bearer ${await user.getIdToken()}\` })` |
 | `page` | optional | `{ path }` sent with every message, for the handler's `context()` |
 | `wait` | optional | Seconds each long-poll asks the server to hold. Default 25; the handler caps it at its `maxWait` |
-| `answerTimeout` | optional | Milliseconds to wait for an answer before `error.code === 'answer_timeout'`. Default 10 minutes |
+| `answerTimeout` | optional | Milliseconds to wait for an answer before `error.code === 'answer_timeout'`. Default 2 hours. The hook keeps checking once a minute after that and shows the answer if it comes |
+| `draftInterval` | optional | Milliseconds between reads of the huma's text so far (`draft`) while a message waits. Default 3000; 0 turns it off |
 | `onAnswer` | optional | `(message) => void`, once for each line that ends a wait |
 | `onError` | optional | `(error) => void`, for every failure |
 | `fetch` | optional | A custom fetch (tests, or `credentials: 'include'`) |
@@ -76,6 +77,7 @@ Returns:
 | `status` | `'loading' \| 'idle' \| 'sending' \| 'waiting' \| 'stopping'` |
 | `error` | `HumaRouteError \| null`: the last failure, cleared on the next send |
 | `threadId` | The thread on screen; set after the first send when started with none |
+| `draft` | `{ text, updatedAt }` while a message waits and the huma has written something, else `null`. Show it as a draft answer; the answer replaces it and holds its text |
 
 What it does for you:
 

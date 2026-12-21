@@ -57,10 +57,10 @@ export async function createThread(ctx: RouteContext, body: unknown): Promise<Re
   return okResponse({ id: thread.id, title, createdAt, lastMessageAt: null, status: 'idle' }, 201);
 }
 
-/** Live status from HumaChat. */
+/** Live status from HumaChat, with the huma's text so far while it works (`progress`, or null). */
 export async function getThread(ctx: RouteContext, threadId: string): Promise<Response> {
   const thread = await (await ctx.dm()).threads.get(threadId, { signal: ctx.signal });
-  return okResponse({ status: thread.status, archived: thread.archived });
+  return okResponse({ status: thread.status, archived: thread.archived, progress: thread.progress });
 }
 
 /** Rename in HumaChat and in the user's list. */

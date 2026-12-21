@@ -173,7 +173,7 @@ describe('threads', () => {
     const dm = await openDm(api);
     expect((await dm.threads.create({ name: 'Customer 1' })).id).toBe('T1');
     expect(api.calls[1]!.url.searchParams.get('workspaceId')).toBe('ws_1');
-    expect(await dm.threads.get('T1')).toMatchObject({ status: 'working', workingOn: ['msg_1'] });
+    expect(await dm.threads.get('T1')).toMatchObject({ status: 'working', workingOn: ['msg_1'], progress: null });
     expect((await dm.threads.rename('T1', 'Renamed')).name).toBe('Renamed');
     expect(api.calls[3]!.body).toEqual({ workspaceId: 'ws_1', name: 'Renamed' });
     expect((await dm.threads.archive('T1')).archived).toBe(true);

@@ -56,6 +56,13 @@ describe('normaliseThread', () => {
     expect(t.queued).toEqual(['m3']);
   });
 
+  it('carries the huma\'s text so far, and null when there is none', () => {
+    const progress = { text: 'Checking the cron.', updatedAt: '2026-12-20T19:20:00.000Z' };
+    expect(normaliseThread({ id: 'T1', activity: { h: { messageId: 'm1', progress } } }).progress).toEqual(progress);
+    expect(normaliseThread({ id: 'T1', activity: { h: { messageId: 'm1', progress: { text: '' } } } }).progress).toBeNull();
+    expect(normaliseThread({ id: 'T1' }).progress).toBeNull();
+  });
+
   it('is queued when messages wait and nothing runs', () => {
     expect(normaliseThread({ id: 'T1', queue: { h: [{ messageId: 'm3' }] } }).status).toBe('queued');
   });

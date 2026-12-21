@@ -1,18 +1,22 @@
 /**
- * Turns the API's thread into the SDK's `Thread`, with `status`, `workingOn` and `queued` read
- * from `activity` and `queue`. In an app's direct message only one huma works, so any entry
+ * Turns the API's thread into the SDK's `Thread`, with `status`, `workingOn`, `queued` and
+ * `progress` (the huma's text so far, since 0.4.0) read from `activity` and `queue`. In an app's direct message only one huma works, so any entry
  * counts, whether it is keyed by the huma's id or by its office's id.
  */
 
-import type { Thread } from '../../types.js';
+import type { Thread, ThreadProgress } from '../../types.js';
 import type { ApiThread } from '../humachatApiShapes.js';
 
 export function normaliseThread(raw: ApiThread): Thread {
   const workingOn: string[] = [];
   let working = false;
+  let progress: ThreadProgress | null = null;
   for (const a of Object.values(raw.activity ?? {})) {
     if (!a) continue;
     working = true;
+    if (!progress && typeof a.progress?.text === 'string' && a.progress.text) {
+      progress = { text: a.progress.text, updatedAt: typeof a.progress.updatedAt === 'string' ? a.progress.updatedAt : '' };
+    }
     for (const id of a.messageIds?.length ? a.messageIds : [a.messageId]) {
       if (typeof id === 'string' && !workingOn.includes(id)) workingOn.push(id);
     }
@@ -34,6 +38,7 @@ export function normaliseThread(raw: ApiThread): Thread {
     status: working ? 'working' : queued.length > 0 ? 'queued' : 'idle',
     workingOn,
     queued,
+    progress,
     raw,
   };
 }

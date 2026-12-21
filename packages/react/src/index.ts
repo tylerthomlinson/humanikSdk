@@ -26,6 +26,7 @@ export type {
 export type {
   HumaChatMessage,
   HumaChatStatus,
+  HumaDraft,
   HumaHeaders,
   HumaRouteOptions,
   MessageView,

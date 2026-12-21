@@ -17,6 +17,8 @@ interface FakeThread {
   createdAt: string;
   /** The user's message the huma is answering now. */
   working: string | null;
+  /** What the huma has written so far in this work (`activity.progress`), set by `write`. */
+  progress?: { text: string; updatedAt: string } | null;
 }
 
 interface FakeMessage {
@@ -74,6 +76,11 @@ export class FakeHumaChatPlatform {
     return id;
   }
 
+  /** The huma writes text it has not posted yet: the thread's `activity.progress` while it works. */
+  write(threadId: string, text: string): void {
+    this.threads.get(threadId)!.progress = { text, updatedAt: this.now() };
+  }
+
   /** The huma (or the platform) writes a line in the thread. Ends the run unless `keepWorking`. */
   answer(threadId: string, init: AnswerInit = {}): string {
     const id = `run_${String(++this.seq).padStart(8, '0')}-0000-4000-8000-000000000000_${HUMA_ID}`;
@@ -90,7 +97,10 @@ export class FakeHumaChatPlatform {
       systemLine: init.systemLine ?? null,
       run: init.stopped ? { status: 'stopped' } : null,
     });
-    if (!init.keepWorking) this.threads.get(threadId)!.working = null;
+    if (!init.keepWorking) {
+      this.threads.get(threadId)!.working = null;
+      this.threads.get(threadId)!.progress = null;
+    }
     return id;
   }
 
@@ -113,7 +123,9 @@ export class FakeHumaChatPlatform {
       archived: t.archived,
       createdAt: t.createdAt,
       lastMessageAt: null,
-      ...(t.working ? { activity: { [HUMA_ID]: { messageId: t.working } } } : {}),
+      ...(t.working
+        ? { activity: { [HUMA_ID]: { messageId: t.working, ...(t.progress ? { progress: t.progress } : {}) } } }
+        : {}),
     };
   }
 

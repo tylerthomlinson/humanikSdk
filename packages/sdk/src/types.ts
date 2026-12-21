@@ -56,7 +56,7 @@ export interface Message {
 }
 
 export interface WaitOptions {
-  /** Milliseconds. Default 10 minutes. */
+  /** Milliseconds. Default 2 hours, the longest a huma's run can last. */
   timeout?: number;
   signal?: AbortSignal;
 }
@@ -86,7 +86,21 @@ export interface Thread {
   workingOn: string[];
   /** Ids of the messages waiting, in order. */
   queued: string[];
+  /**
+   * What the huma has written so far in the work running now, or null (nothing written yet, nothing
+   * running, or a huma on an office). Only `threads.get()` fills it in. The answer holds this text
+   * and anything written after it.
+   */
+  progress: ThreadProgress | null;
   raw: unknown;
+}
+
+/** A huma's text so far (`Thread.progress`). */
+export interface ThreadProgress {
+  /** Every step written so far, with a blank line between steps. */
+  text: string;
+  /** When the text last changed, ISO 8601. */
+  updatedAt: string;
 }
 
 export type StopResult = { stopped: true; runId: string | null } | { stopped: false; reason: 'nothing_running' };
