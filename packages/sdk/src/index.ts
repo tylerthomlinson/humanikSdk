@@ -51,6 +51,7 @@ export type {
   Answer,
   WaitOptions,
   Thread,
+  ThreadProgress,
   ThreadStatus,
   StopResult,
   MessagePage,

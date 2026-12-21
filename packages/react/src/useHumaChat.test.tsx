@@ -308,6 +308,70 @@ describe('stop', () => {
   });
 });
 
+describe('the draft and a late answer', () => {
+  const threadReads = (s: Setup, threadId: string) => s.calls.filter((c) => c.path.endsWith(`/threads/${threadId}`)).length;
+
+  it('shows the text so far while the huma works and clears it when the answer arrives', async () => {
+    const s = realRouteHandler();
+    const { result } = chat(s, { draftInterval: 20 });
+    const res = (await act(() => result.current.send('Run the loop'))) as { threadId: string; messageId: string };
+    act(() => s.platform.write(res.threadId, 'Checking the cron.'));
+    await waitFor(() => expect(result.current.draft?.text).toBe('Checking the cron.'));
+    act(() => s.platform.write(res.threadId, 'Checking the cron.\n\nThe hub is down.'));
+    await waitFor(() => expect(result.current.draft?.text).toBe('Checking the cron.\n\nThe hub is down.'));
+    expect(result.current.status).toBe('waiting');
+    act(() => {
+      s.platform.answer(res.threadId, { replyTo: res.messageId, content: 'Checking the cron.\n\nThe hub is down.\n\nDone.' });
+    });
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    expect(result.current.draft).toBeNull();
+  });
+
+  it('shows the draft at once when the thread opens while the huma is still working', async () => {
+    const s = realRouteHandler();
+    const id = await seedOwned(s);
+    s.platform.seedUserLine(id, 'Asked before the reload', { working: true });
+    s.platform.write(id, 'Halfway there.');
+    const { result } = chat(s, { threadId: id });
+    await waitFor(() => expect(result.current.draft?.text).toBe('Halfway there.'));
+  });
+
+  it('reads no status for the draft when draftInterval is 0', async () => {
+    const s = realRouteHandler({ maxWait: 1 });
+    const { result } = chat(s, { draftInterval: 0, wait: 1 });
+    const res = (await act(() => result.current.send('Q'))) as { threadId: string; messageId: string };
+    await waitFor(() => expect(s.calls.filter((c) => c.path.includes('after=')).length).toBeGreaterThanOrEqual(3));
+    expect(threadReads(s, res.threadId)).toBe(0);
+    expect(result.current.draft).toBeNull();
+  });
+
+  it('reports answer_timeout past the limit but still shows an answer that comes later', async () => {
+    const s = realRouteHandler({ maxWait: 1 });
+    const { result } = chat(s, { answerTimeout: 150, draftInterval: 0, wait: 1 });
+    const res = (await act(() => result.current.send('A long job'))) as { threadId: string; messageId: string };
+    await waitFor(() => expect(result.current.error?.code).toBe('answer_timeout'));
+    expect(result.current.status).toBe('waiting');
+    act(() => {
+      s.platform.answer(res.threadId, { replyTo: res.messageId, content: 'Finished after the limit.' });
+    });
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    expect(result.current.messages.at(-1)!.content).toBe('Finished after the limit.');
+    expect(result.current.error).toBeNull();
+  });
+
+  it('stops waiting past the limit when the huma is done with no answer for the message', async () => {
+    const s = realRouteHandler({ maxWait: 1 });
+    const { result } = chat(s, { answerTimeout: 150, draftInterval: 0, wait: 1 });
+    const res = (await act(() => result.current.send('A long job'))) as { threadId: string; messageId: string };
+    await waitFor(() => expect(result.current.error?.code).toBe('answer_timeout'));
+    act(() => {
+      s.platform.threads.get(res.threadId)!.working = null;
+    });
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    expect(result.current.error?.code).toBe('answer_timeout');
+  });
+});
+
 describe('aborting', () => {
   it('aborts the long-poll on unmount', async () => {
     const s = realRouteHandler();

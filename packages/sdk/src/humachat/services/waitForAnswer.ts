@@ -7,7 +7,8 @@
 import { AnswerTimeoutError } from '../../errors/apiErrors.js';
 import type { Answer, Message, PollResult } from '../../types.js';
 
-export const DEFAULT_ANSWER_TIMEOUT_MS = 10 * 60_000;
+/** Two hours: the longest a huma's run can last on the platform. A shorter wait gave up on answers still coming. */
+export const DEFAULT_ANSWER_TIMEOUT_MS = 2 * 60 * 60_000;
 const MAX_WAIT_SECONDS = 50;
 
 export type PollFn = (args: { after: string; wait: number; signal?: AbortSignal }) => Promise<PollResult>;

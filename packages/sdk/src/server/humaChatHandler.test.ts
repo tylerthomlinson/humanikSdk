@@ -187,7 +187,17 @@ describe('threads', () => {
     api.reply(threadOk(workingThread()));
 
     const r = await call('GET', '/threads/T1');
-    expect(r.json.data).toEqual({ status: 'working', archived: false });
+    expect(r.json.data).toEqual({ status: 'working', archived: false, progress: null });
+  });
+
+  it('passes the huma\'s text so far through as progress', async () => {
+    const { call, ownership, api } = setup();
+    await seed(ownership);
+    const progress = { text: 'Checking the cron.\n\nThe hub is down.', updatedAt: '2026-12-20T19:20:00.000Z' };
+    api.reply(threadOk(thread({ activity: { [HUMA_ID]: { messageId: 'm1', progress } } })));
+
+    const r = await call('GET', '/threads/T1');
+    expect(r.json.data).toEqual({ status: 'working', archived: false, progress });
   });
 
   it('renames the thread in HumaChat and in the user\'s list', async () => {

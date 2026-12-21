@@ -33,7 +33,7 @@ export interface ApiThread {
   archived?: boolean;
   createdAt?: string;
   lastMessageAt?: string | null;
-  activity?: Record<string, { messageId?: string; messageIds?: string[]; runId?: string }>;
+  activity?: Record<string, { messageId?: string; messageIds?: string[]; runId?: string; progress?: { text?: string; updatedAt?: string } }>;
   queue?: Record<string, ApiQueuedMessage[]>;
 }
 

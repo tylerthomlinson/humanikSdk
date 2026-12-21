@@ -9,16 +9,23 @@
  * long-polls until a line answers it (matched by `answers`, never by position) → `stop` asks
  * the server to stop; the cut-short answer arrives with `stopped: true`. Everything in flight
  * is aborted on unmount and when `threadId` changes.
+ *
+ * While a message waits, a second loop reads the thread's status every `draftInterval` ms for
+ * the huma's text so far (`draft`, since 0.4.0). The long-poll only wakes for new messages, not
+ * for text the huma is still writing. Past `answerTimeout` the hook reports `answer_timeout` but
+ * keeps waiting: the same loop asks once a minute, and when the huma is no longer working it
+ * reads the thread, which shows the answer if it came.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { stopAnswer } from './actions/stopAnswer.js';
-import { longPollLoop } from './services/longPollLoop.js';
+import { longPollLoop, sleep } from './services/longPollLoop.js';
 import { confirmPending, dropMessage, mergeMessages, pendingMessage, settleWaiting, unansweredUserMessage } from './services/messageList.js';
 import { humaRouteHttp, isAbort } from './transport/humaRouteHttp.js';
 import {
   HumaRouteError,
   type HumaChatMessage,
+  type HumaDraft,
   type HumaChatStatus,
   type MessageView,
   type SendOptions,
@@ -29,7 +36,11 @@ import {
 } from './types.js';
 
 const DEFAULT_WAIT_SECONDS = 25;
-const DEFAULT_ANSWER_TIMEOUT_MS = 10 * 60_000;
+/** Two hours: the longest a huma's run can last. A 10-minute default gave up on answers still coming. */
+const DEFAULT_ANSWER_TIMEOUT_MS = 2 * 60 * 60_000;
+const DEFAULT_DRAFT_INTERVAL_MS = 3_000;
+/** Past the answer limit: how often to ask whether the huma is still working (or `answerTimeout`, if shorter). */
+const LATE_CHECK_MS = 60_000;
 
 /** What one thread on screen has in flight. Replaced (and its signal aborted) on a thread change. */
 interface Session {
@@ -45,6 +56,10 @@ interface Session {
   /** Answers already passed to onAnswer. */
   reported: Set<string>;
   polling: boolean;
+  /** The status loop (draft, and the checks past the limit) is running. */
+  watching: boolean;
+  /** Past `answerTimeout` with messages still waiting: no long-poll, a check once a minute. */
+  late: boolean;
   /** The newest line seen, where a new poll starts. */
   cursor: string | null;
   deadline: number;
@@ -64,6 +79,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
   const [messages, setMessages] = useState<HumaChatMessage[]>([]);
   const [status, setStatus] = useState<HumaChatStatus>(requested ? 'loading' : 'idle');
   const [error, setError] = useState<HumaRouteError | null>(null);
+  const [draft, setDraft] = useState<HumaDraft | null>(null);
 
   const session = useRef<Session>({
     threadId: requested,
@@ -75,6 +91,8 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
     waiting: new Set(),
     reported: new Set(),
     polling: false,
+    watching: false,
+    late: false,
     cursor: null,
     deadline: 0,
     adopted: null,
@@ -106,16 +124,74 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
           optsRef.current.onAnswer?.({ ...m, pending: false });
         }
       }
-      if (x.waiting.size === 0) x.stopping = false;
+      if (x.waiting.size === 0) {
+        x.stopping = false;
+        x.late = false;
+        setDraft(null);
+      }
       sync();
     },
     [sync],
   );
 
+  /**
+   * Starts the status loop unless one is running: the draft every `draftInterval` ms, then once a
+   * minute past the limit until the huma is no longer working. Never throws.
+   */
+  const ensureWatching = useCallback(
+    (x: Session) => {
+      const every = () =>
+        x.late
+          ? Math.min(LATE_CHECK_MS, optsRef.current.answerTimeout ?? DEFAULT_ANSWER_TIMEOUT_MS)
+          : optsRef.current.draftInterval ?? DEFAULT_DRAFT_INTERVAL_MS;
+      if (x.watching || x.threadId === null || x.waiting.size === 0 || every() <= 0) return;
+      x.watching = true;
+      const epoch = x.epoch;
+      const signal = x.abort.signal;
+      const threadId = x.threadId;
+      const current = () => x.epoch === epoch && !signal.aborted && x.waiting.size > 0;
+      void (async () => {
+        while (current() && every() > 0) {
+          await sleep(every(), signal);
+          if (!current()) break;
+          let live: Awaited<ReturnType<typeof routes.threadStatus>>;
+          try {
+            live = await routes.threadStatus(threadId, signal);
+          } catch {
+            continue; // the next turn asks again; the long-poll still brings the answer
+          }
+          if (!current()) break;
+          if (live.progress?.text) setDraft(live.progress);
+          if (x.late && live.status === 'idle') {
+            // The huma is done: read the thread, which settles the wait if its answer is there.
+            try {
+              const history = await routes.history(threadId, signal);
+              if (x.epoch === epoch) receive(x, history.messages);
+            } catch {
+              continue;
+            }
+            if (x.epoch !== epoch) break;
+            if (x.waiting.size === 0) setError(null);
+            else {
+              // Done with no answer for these messages in the thread: stop waiting.
+              x.waiting.clear();
+              x.late = false;
+              setDraft(null);
+              sync();
+            }
+            break;
+          }
+        }
+        if (x.epoch === epoch) x.watching = false;
+      })();
+    },
+    [routes, receive, sync],
+  );
+
   /** Starts the long-poll loop unless one is running. */
   const ensurePolling = useCallback(
     (x: Session) => {
-      if (x.polling || x.threadId === null || x.cursor === null || x.waiting.size === 0) return;
+      if (x.polling || x.late || x.threadId === null || x.cursor === null || x.waiting.size === 0) return;
       x.polling = true;
       const epoch = x.epoch;
       const signal = x.abort.signal;
@@ -133,8 +209,16 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
       })
         .catch((err) => {
           if (x.epoch !== epoch || isAbort(err, signal)) return;
+          if (err instanceof HumaRouteError && err.code === 'answer_timeout') {
+            // The answer can still come: report the limit, keep waiting, check once a minute.
+            x.late = true;
+            fail(err);
+            ensureWatching(x);
+            return;
+          }
           x.waiting.clear();
           x.stopping = false;
+          setDraft(null);
           fail(err);
         })
         .finally(() => {
@@ -145,7 +229,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
           sync();
         });
     },
-    [routes, receive, fail, sync],
+    [routes, receive, fail, sync, ensureWatching],
   );
 
   /** Shows another thread (or none): aborts what is in flight, loads the history. */
@@ -163,6 +247,8 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
         waiting: new Set(),
         reported: new Set(),
         polling: false,
+        watching: false,
+        late: false,
         cursor: null,
         deadline: 0,
         adopted: null,
@@ -172,6 +258,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
       setThreadId(id);
       setMessages([]);
       setError(null);
+      setDraft(null);
       sync();
       if (id === null) return;
 
@@ -197,7 +284,9 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
             x.waiting.add(open.id);
             x.cursor = newest.id;
             x.deadline = Date.now() + (optsRef.current.answerTimeout ?? DEFAULT_ANSWER_TIMEOUT_MS);
+            if (live.progress?.text) setDraft(live.progress);
             ensurePolling(x);
+            ensureWatching(x);
           }
         }
         sync();
@@ -208,7 +297,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
         fail(err);
       }
     },
-    [routes, ensurePolling, fail, sync],
+    [routes, ensurePolling, ensureWatching, fail, sync],
   );
 
   // Load on mount and whenever the caller passes another thread.
@@ -266,8 +355,14 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
         setMessages((prev) => confirmPending(prev, local.id, res.messageId));
         x.waiting.add(res.messageId);
         x.deadline = Date.now() + (optsRef.current.answerTimeout ?? DEFAULT_ANSWER_TIMEOUT_MS);
-        if (!x.polling) x.cursor = res.messageId;
+        // A new message waits again in the ordinary way, the earlier late ones with it. Past the
+        // limit the read position stays where it was, so a late answer posted before this message
+        // is still read.
+        const wasLate = x.late;
+        x.late = false;
+        if (!x.polling && !wasLate) x.cursor = res.messageId;
         ensurePolling(x);
+        ensureWatching(x);
         sync();
         return res;
       } catch (err) {
@@ -281,7 +376,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
         return null;
       }
     },
-    [routes, ensurePolling, fail, sync],
+    [routes, ensurePolling, ensureWatching, fail, sync],
   );
 
   const stop = useCallback(async (): Promise<StopResult | null> => {
@@ -305,7 +400,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
     }
   }, [routes, fail, sync]);
 
-  return { messages, send, stop, status, error, threadId };
+  return { messages, send, stop, status, error, threadId, draft };
 }
 
 function asRouteError(err: unknown): HumaRouteError {

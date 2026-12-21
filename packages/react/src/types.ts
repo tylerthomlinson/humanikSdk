@@ -75,8 +75,17 @@ export interface UseHumaChatOptions extends HumaRouteOptions {
   page?: PageContext;
   /** Seconds each long-poll asks the server to hold. The handler caps it (`maxWait`). Default 25. */
   wait?: number;
-  /** Milliseconds to wait for an answer before giving up with `answer_timeout`. Default 10 minutes. */
+  /**
+   * Milliseconds to wait for an answer before reporting `answer_timeout`. Default 2 hours, the
+   * longest a huma's run can last. The hook keeps checking after that, once a minute, and shows
+   * the answer if it still comes; it stops when the huma is no longer working in the thread.
+   */
   answerTimeout?: number;
+  /**
+   * Milliseconds between reads of the huma's text so far (`draft`) while a message waits.
+   * Default 3000. 0 turns the draft off.
+   */
+  draftInterval?: number;
   /** Called once for each line that ends a wait: an answer, a stopped answer or a platform line. */
   onAnswer?: (message: HumaChatMessage) => void;
   onError?: (error: HumaRouteError) => void;
@@ -113,6 +122,20 @@ export interface UseHumaChatResult {
   error: HumaRouteError | null;
   /** The thread on screen. Set after the first send when started with no thread. */
   threadId: string | null;
+  /**
+   * What the huma has written so far while a message waits, or null. Show it as a draft answer;
+   * it is cleared when the answer arrives, and the answer holds this text and anything after it.
+   * Only a huma on managed agents has one.
+   */
+  draft: HumaDraft | null;
+}
+
+/** The huma's text so far (`UseHumaChatResult.draft`). */
+export interface HumaDraft {
+  /** Every step written so far, with a blank line between steps. */
+  text: string;
+  /** When the text last changed, ISO 8601. */
+  updatedAt: string;
 }
 
 export interface UseHumaThreadsOptions extends HumaRouteOptions {
