@@ -74,4 +74,21 @@ describe('useHumaThreads', () => {
     await act(() => result.current.refresh());
     expect(seen).toEqual(['Bearer t1', 'Bearer t2']);
   });
+
+  it('shows a thread the huma is working in, and goes idle by itself when the work ends', async () => {
+    const s = realRouteHandler();
+    s.platform.seedThread('T_busy');
+    s.platform.seedThread('T_quiet');
+    await s.ownership.add('user_1', { id: 'T_busy', title: 'Busy', createdAt: '2026-12-14T09:00:00.000Z' });
+    await s.ownership.add('user_1', { id: 'T_quiet', title: 'Quiet', createdAt: '2026-12-13T09:00:00.000Z' });
+    s.platform.startWork('T_busy'); // started by a schedule, not by this user
+
+    const { result } = renderHook(() => useHumaThreads({ api: API, fetch: s.fetch, statusInterval: 30 }));
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    expect(Object.fromEntries(result.current.threads.map((t) => [t.id, t.status]))).toEqual({ T_busy: 'working', T_quiet: 'idle' });
+
+    s.platform.answer('T_busy');
+    await waitFor(() => expect(result.current.threads.find((t) => t.id === 'T_busy')!.status).toBe('idle'));
+    expect(result.current.status).toBe('idle');
+  });
 });

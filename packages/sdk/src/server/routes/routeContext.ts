@@ -1,6 +1,6 @@
 /**
  * What the route handlers in this folder share. `dm` is lazy: the HumaChat direct message is
- * opened only by routes that call the platform, so a thread list never makes a HumaChat call.
+ * opened only by routes that call the platform. An empty thread list makes no HumaChat call.
  */
 
 import type { DirectMessage } from '../../humachat/directMessage.js';

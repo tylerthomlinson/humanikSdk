@@ -4,14 +4,17 @@
  *
  *   const { threads, create, rename, archive, refresh, status, error } = useHumaThreads({ api: '/api/huma' });
  *
- * The list comes from the handler's ownership store, so every `status` in it is `idle`; a
- * thread's live status is `useHumaChat`'s business. The calls never reject: a failure sets
- * `error` and the call resolves to null or false.
+ * Each thread's `status` is live (the handler reads it from HumaChat, since sdk 0.6.0), so a huma
+ * working in a thread shows in the list whoever started the work. While any thread is not idle,
+ * the list is read again every `statusInterval` ms, quietly, until all are idle. The calls never
+ * reject: a failure sets `error` and the call resolves to null or false.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { humaRouteHttp, isAbort } from './transport/humaRouteHttp.js';
 import { HumaRouteError, type ThreadView, type UseHumaThreadsOptions, type UseHumaThreadsResult } from './types.js';
+
+const DEFAULT_STATUS_INTERVAL_MS = 10_000;
 
 export function useHumaThreads(options: UseHumaThreadsOptions): UseHumaThreadsResult {
   const optsRef = useRef(options);
@@ -58,6 +61,27 @@ export function useHumaThreads(options: UseHumaThreadsOptions): UseHumaThreadsRe
     void refresh();
     return () => loads.current?.abort();
   }, [enabled, refresh]);
+
+  // While a huma works in any listed thread, read the list again quietly until all are idle.
+  const statusInterval = options.statusInterval ?? DEFAULT_STATUS_INTERVAL_MS;
+  const [retries, setRetries] = useState(0);
+  useEffect(() => {
+    if (!enabled || statusInterval <= 0 || !threads.some((t) => t.status !== 'idle')) return;
+    const ac = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const list = await routes.listThreads(ac.signal);
+        if (!ac.signal.aborted && loads.current === null) setThreads(list);
+      } catch {
+        // A missed check: try again after the same wait (the list did not change, so bump a counter).
+        if (!ac.signal.aborted) setRetries((n) => n + 1);
+      }
+    }, statusInterval);
+    return () => {
+      clearTimeout(timer);
+      ac.abort();
+    };
+  }, [enabled, statusInterval, threads, routes, retries]);
 
   const create = useCallback(
     async (opts: { title?: string } = {}): Promise<ThreadView | null> => {

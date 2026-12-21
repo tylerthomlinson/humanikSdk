@@ -1,6 +1,7 @@
 /**
- * The thread routes (spec section 5.2): the user's threads as the app sees them. List and the
- * title come from the OwnershipStore; live status, rename and archive go to HumaChat.
+ * The thread routes (spec section 5.2): the user's threads as the app sees them. Which threads and
+ * their titles come from the OwnershipStore; live status (the list's too, since 0.6.0), rename and
+ * archive go to HumaChat.
  */
 
 import type { ThreadStatus } from '../../types.js';
@@ -21,21 +22,37 @@ export interface ThreadView {
 export const NEW_THREAD_ID = 'new';
 const DEFAULT_TITLE = 'New thread';
 
-export function threadViewOf(entry: OwnershipEntry): ThreadView {
+export function threadViewOf(entry: OwnershipEntry, status: ThreadStatus = 'idle'): ThreadView {
   return {
     id: entry.id,
     title: entry.title,
     createdAt: entry.createdAt,
     lastMessageAt: entry.lastSentAt ?? entry.createdAt,
-    status: 'idle',
+    status,
   };
 }
 
-/** The user's threads, newest activity first. Ownership store only. */
+/**
+ * The user's threads, newest activity first, each with its live status. The list is the ownership
+ * store's; the status comes from ONE HumaChat thread list (it carries every thread's activity and
+ * queue), so a huma working in a thread shows even when this user did not start that work. If
+ * that call fails the list still answers, with every thread `idle`.
+ */
 export async function listThreads(ctx: RouteContext): Promise<Response> {
   const entries = await ctx.ownership.list(ctx.userId);
   entries.sort((a, b) => (b.lastSentAt ?? b.createdAt).localeCompare(a.lastSentAt ?? a.createdAt));
-  return okResponse(entries.map(threadViewOf));
+  const live = entries.length > 0 ? await liveStatuses(ctx) : new Map<string, ThreadStatus>();
+  return okResponse(entries.map((e) => threadViewOf(e, live.get(e.id) ?? 'idle')));
+}
+
+async function liveStatuses(ctx: RouteContext): Promise<Map<string, ThreadStatus>> {
+  try {
+    const threads = await (await ctx.dm()).threads.list({}, { signal: ctx.signal });
+    return new Map(threads.map((t) => [t.id, t.status]));
+  } catch (err) {
+    if (ctx.signal.aborted) throw err;
+    return new Map();
+  }
 }
 
 /** A new thread, owned by the user. `title` is optional; the API's name defaults to "New thread". */
@@ -57,10 +74,20 @@ export async function createThread(ctx: RouteContext, body: unknown): Promise<Re
   return okResponse({ id: thread.id, title, createdAt, lastMessageAt: null, status: 'idle' }, 201);
 }
 
-/** Live status from HumaChat, with the huma's text so far while it works (`progress`, or null). */
+/**
+ * Live status from HumaChat, with the huma's text so far while it works (`progress`, or null), and
+ * which messages it is answering (`workingOn`) or has waiting (`queued`), so the browser can tell
+ * work on this user's message from work it did not ask for (since 0.6.0).
+ */
 export async function getThread(ctx: RouteContext, threadId: string): Promise<Response> {
   const thread = await (await ctx.dm()).threads.get(threadId, { signal: ctx.signal });
-  return okResponse({ status: thread.status, archived: thread.archived, progress: thread.progress });
+  return okResponse({
+    status: thread.status,
+    archived: thread.archived,
+    progress: thread.progress,
+    workingOn: thread.workingOn,
+    queued: thread.queued,
+  });
 }
 
 /** Rename in HumaChat and in the user's list. */

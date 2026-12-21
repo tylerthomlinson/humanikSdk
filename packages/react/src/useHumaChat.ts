@@ -39,6 +39,8 @@ const DEFAULT_WAIT_SECONDS = 25;
 /** Two hours: the longest a huma's run can last. A 10-minute default gave up on answers still coming. */
 const DEFAULT_ANSWER_TIMEOUT_MS = 2 * 60 * 60_000;
 const DEFAULT_DRAFT_INTERVAL_MS = 3_000;
+/** How often `working` is checked when drafts are off (`draftInterval: 0`). */
+const BUSY_CHECK_MS = 5_000;
 /** Past the answer limit: how often to ask whether the huma is still working (or `answerTimeout`, if shorter). */
 const LATE_CHECK_MS = 60_000;
 
@@ -60,6 +62,10 @@ interface Session {
   watching: boolean;
   /** Past `answerTimeout` with messages still waiting: no long-poll, a check once a minute. */
   late: boolean;
+  /** The huma is working here with none of this user's messages waiting (status `working`). */
+  busy: boolean;
+  /** The loop that watches `busy` work until it ends is running. */
+  busyWatching: boolean;
   /** The newest line seen, where a new poll starts. */
   cursor: string | null;
   deadline: number;
@@ -93,6 +99,8 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
     polling: false,
     watching: false,
     late: false,
+    busy: false,
+    busyWatching: false,
     cursor: null,
     deadline: 0,
     adopted: null,
@@ -102,7 +110,17 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
   const sync = useCallback(() => {
     const x = session.current;
     setStatus(
-      x.loading ? 'loading' : x.stopping ? 'stopping' : x.sending > 0 ? 'sending' : x.waiting.size > 0 ? 'waiting' : 'idle',
+      x.loading
+        ? 'loading'
+        : x.stopping
+          ? 'stopping'
+          : x.sending > 0
+            ? 'sending'
+            : x.waiting.size > 0
+              ? 'waiting'
+              : x.busy
+                ? 'working'
+                : 'idle',
     );
   }, []);
 
@@ -188,6 +206,54 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
     [routes, receive, sync],
   );
 
+  /**
+   * The huma is working in this thread on something none of this user's messages wait for (a
+   * schedule, another caller): show `working` and the draft, check the status every
+   * `draftInterval` ms (5 s when drafts are off), and when the work ends, read the thread so its
+   * new lines show. Never throws.
+   */
+  const ensureBusyWatch = useCallback(
+    (x: Session) => {
+      if (x.busyWatching || x.threadId === null || !x.busy) return;
+      x.busyWatching = true;
+      const epoch = x.epoch;
+      const signal = x.abort.signal;
+      const threadId = x.threadId;
+      const drafts = () => (optsRef.current.draftInterval ?? DEFAULT_DRAFT_INTERVAL_MS) > 0;
+      const every = () => (drafts() ? (optsRef.current.draftInterval ?? DEFAULT_DRAFT_INTERVAL_MS) : BUSY_CHECK_MS);
+      const current = () => x.epoch === epoch && !signal.aborted && x.busy;
+      void (async () => {
+        while (current()) {
+          await sleep(every(), signal);
+          if (!current()) break;
+          let live: Awaited<ReturnType<typeof routes.threadStatus>>;
+          try {
+            live = await routes.threadStatus(threadId, signal);
+          } catch {
+            continue;
+          }
+          if (!current()) break;
+          if (live.status !== 'idle') {
+            if (x.waiting.size === 0 && live.progress?.text && drafts()) setDraft(live.progress);
+            continue;
+          }
+          try {
+            const history = await routes.history(threadId, signal);
+            if (x.epoch !== epoch) break;
+            x.busy = false;
+            if (x.waiting.size === 0) setDraft(null);
+            receive(x, history.messages);
+          } catch {
+            continue;
+          }
+          break;
+        }
+        if (x.epoch === epoch) x.busyWatching = false;
+      })();
+    },
+    [routes, receive],
+  );
+
   /** Starts the long-poll loop unless one is running. */
   const ensurePolling = useCallback(
     (x: Session) => {
@@ -249,6 +315,8 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
         polling: false,
         watching: false,
         late: false,
+        busy: false,
+        busyWatching: false,
         cursor: null,
         deadline: 0,
         adopted: null,
@@ -278,15 +346,22 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
         const newest = history.messages[history.messages.length - 1];
         if (newest) x.cursor ??= newest.id;
         if (live && live.status !== 'idle') {
-          // The huma is still answering here (the page was reloaded mid-answer): wait again.
           const open = unansweredUserMessage(history.messages);
-          if (open && newest) {
+          // Is the work for that message? An older handler does not say (no ids): assume it is.
+          const forIds = live.workingOn || live.queued ? [...(live.workingOn ?? []), ...(live.queued ?? [])] : null;
+          if (open && newest && (forIds === null || forIds.includes(open.id))) {
+            // The huma is still answering here (the page was reloaded mid-answer): wait again.
             x.waiting.add(open.id);
             x.cursor = newest.id;
             x.deadline = Date.now() + (optsRef.current.answerTimeout ?? DEFAULT_ANSWER_TIMEOUT_MS);
             if (live.progress?.text && (optsRef.current.draftInterval ?? DEFAULT_DRAFT_INTERVAL_MS) > 0) setDraft(live.progress);
             ensurePolling(x);
             ensureWatching(x);
+          } else {
+            // Working, but not on a message of this user's here (a schedule, another caller): `working`.
+            x.busy = true;
+            if (live.progress?.text && (optsRef.current.draftInterval ?? DEFAULT_DRAFT_INTERVAL_MS) > 0) setDraft(live.progress);
+            ensureBusyWatch(x);
           }
         }
         sync();
@@ -297,7 +372,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
         fail(err);
       }
     },
-    [routes, ensurePolling, ensureWatching, fail, sync],
+    [routes, ensurePolling, ensureWatching, ensureBusyWatch, fail, sync],
   );
 
   // Load on mount and whenever the caller passes another thread.

@@ -11,7 +11,11 @@ export interface HumaRoutes {
   listThreads(signal?: AbortSignal): Promise<ThreadView[]>;
   createThread(title: string | undefined, signal?: AbortSignal): Promise<ThreadView>;
   /** `progress`: the huma's text so far; absent from a handler older than 0.4.0. */
-  threadStatus(threadId: string, signal?: AbortSignal): Promise<{ status: ThreadStatus; archived: boolean; progress?: HumaDraft | null }>;
+  /** `workingOn` / `queued`: message ids, from @humanikio/sdk 0.6.0 on the server; absent from older handlers. */
+  threadStatus(
+    threadId: string,
+    signal?: AbortSignal,
+  ): Promise<{ status: ThreadStatus; archived: boolean; progress?: HumaDraft | null; workingOn?: string[]; queued?: string[] }>;
   renameThread(threadId: string, title: string, signal?: AbortSignal): Promise<ThreadView>;
   archiveThread(threadId: string, signal?: AbortSignal): Promise<{ id: string; archived: true }>;
   history(threadId: string, signal?: AbortSignal): Promise<{ messages: MessageView[]; nextCursor: string | null }>;
