@@ -3,7 +3,7 @@
  */
 
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { useHumaThreads } from './useHumaThreads.js';
 import { API, realRouteHandler } from './testing/realRouteHandler.js';
 
@@ -90,5 +90,45 @@ describe('useHumaThreads', () => {
     s.platform.answer('T_busy');
     await waitFor(() => expect(result.current.threads.find((t) => t.id === 'T_busy')!.status).toBe('idle'));
     expect(result.current.status).toBe('idle');
+  });
+
+  it('notices work that starts while every thread is idle, but not while the tab is hidden', async () => {
+    const s = realRouteHandler();
+    s.platform.seedThread('T_a');
+    await s.ownership.add('user_1', { id: 'T_a', title: 'A', createdAt: '2026-12-14T09:00:00.000Z' });
+    const { result } = renderHook(() => useHumaThreads({ api: API, fetch: s.fetch, statusInterval: 30, idleInterval: 40 }));
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    expect(result.current.threads[0]!.status).toBe('idle');
+
+    s.platform.startWork('T_a'); // the sales loop starts, nobody on this page asked
+    await waitFor(() => expect(result.current.threads[0]!.status).toBe('working'));
+    s.platform.answer('T_a');
+    await waitFor(() => expect(result.current.threads[0]!.status).toBe('idle'));
+
+    // Hidden tab: no reads.
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    const before = s.calls.length;
+    s.platform.startWork('T_a');
+    await new Promise((r) => setTimeout(r, 150));
+    expect(s.calls.length).toBe(before);
+    expect(result.current.threads[0]!.status).toBe('idle');
+
+    // Shown again: one read at once.
+    visibility.mockReturnValue('visible');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await waitFor(() => expect(result.current.threads[0]!.status).toBe('working'));
+    visibility.mockRestore();
+  });
+
+  it('makes no idle reads when idleInterval is 0', async () => {
+    const s = realRouteHandler();
+    s.platform.seedThread('T_a');
+    await s.ownership.add('user_1', { id: 'T_a', title: 'A', createdAt: '2026-12-14T09:00:00.000Z' });
+    const { result } = renderHook(() => useHumaThreads({ api: API, fetch: s.fetch, idleInterval: 0 }));
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    const before = s.calls.length;
+    await new Promise((r) => setTimeout(r, 100));
+    expect(s.calls.length).toBe(before);
   });
 });
