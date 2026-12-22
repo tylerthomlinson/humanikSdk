@@ -151,6 +151,12 @@ export interface UseHumaThreadsOptions extends HumaRouteOptions {
    * quietly (no `loading`), until every thread is idle. Default 10000. 0 turns it off.
    */
   statusInterval?: number;
+  /**
+   * While every thread is idle, read the list again this often, in ms, so work started elsewhere
+   * (a schedule, another caller) shows. Default 60000. 0 turns it off. No check runs while the
+   * browser tab is hidden, and one runs at once when the tab is shown again (since 0.4.1).
+   */
+  idleInterval?: number;
 }
 
 export interface UseHumaThreadsResult {
