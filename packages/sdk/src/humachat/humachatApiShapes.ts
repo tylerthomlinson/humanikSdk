@@ -37,11 +37,29 @@ export interface ApiThread {
   queue?: Record<string, ApiQueuedMessage[]>;
 }
 
-/** What every HumaChat call in one direct message needs. */
+/** A member of a conversation (`GET /group-chats/:id/members`). */
+export interface ApiMember {
+  id: string;
+  memberType: 'human' | 'ai' | 'user' | 'agent' | 'app' | string;
+  displayName?: string;
+  humaId?: string;
+  role?: string;
+  addedAt?: string;
+}
+
+/** One entry of a send's `mentions`: who it wakes. `type: 'all'` wakes every huma in the group. */
+export interface ApiMention {
+  memberId: string;
+  displayName: string;
+  type: 'direct' | 'all';
+}
+
+/** What every HumaChat call in one conversation needs: a direct message or a group chat. */
 export interface DirectMessageContext {
   http: HumanikApiHttp;
   workspaceId: string;
   chatId: string;
+  /** The huma of a direct message; empty in a group chat, where several humi may work. */
   humaId: string;
 }
 

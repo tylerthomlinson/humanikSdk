@@ -2,6 +2,9 @@
 
 export { Humanik, Humanik as default } from './humanikClient.js';
 export { DirectMessage } from './humachat/directMessage.js';
+export { GroupChat } from './humachat/groupChat.js';
+export type { GroupInfo } from './humachat/groupChat.js';
+export type { GroupMembersResource } from './humachat/groupMembersResource.js';
 export type { ThreadsResource } from './humachat/threadsResource.js';
 export type { MessagesResource } from './humachat/messagesResource.js';
 export type { HumachatResource } from './humachat/humachatResource.js';
@@ -56,4 +59,6 @@ export type {
   StopResult,
   MessagePage,
   PollResult,
+  Mention,
+  GroupMember,
 } from './types.js';

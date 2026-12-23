@@ -24,11 +24,30 @@ export interface HumaRoutes {
   stop(threadId: string, signal?: AbortSignal): Promise<{ stopped: boolean }>;
 }
 
+/** One call to a route handler: the envelope unwrapped, a failure as a HumaRouteError. */
+export type RouteCall = <T>(method: string, path: string, body?: unknown, signal?: AbortSignal) => Promise<T>;
+
 /** `options` is read on every call, so a new headers function takes effect at once. */
 export function humaRouteHttp(options: () => HumaRouteOptions): HumaRoutes {
   const enc = encodeURIComponent;
+  const call = routeCaller(options);
+  return {
+    listThreads: (signal) => call('GET', '/threads', undefined, signal),
+    createThread: (title, signal) => call('POST', '/threads', title === undefined ? {} : { title }, signal),
+    threadStatus: (id, signal) => call('GET', `/threads/${enc(id)}`, undefined, signal),
+    renameThread: (id, title, signal) => call('PATCH', `/threads/${enc(id)}`, { title }, signal),
+    archiveThread: (id, signal) => call('DELETE', `/threads/${enc(id)}`, undefined, signal),
+    history: (id, signal) => call('GET', `/threads/${enc(id)}/messages`, undefined, signal),
+    poll: (id, after, wait, signal) =>
+      call('GET', `/threads/${enc(id)}/messages?after=${enc(after)}&wait=${wait}`, undefined, signal),
+    send: (id, text, page, signal) => call('POST', `/threads/${enc(id)}/messages`, page ? { text, page } : { text }, signal),
+    stop: (id, signal) => call('POST', `/threads/${enc(id)}/stop`, undefined, signal),
+  };
+}
 
-  async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+/** The shared fetch for every route handler of this package (chat, groups). */
+export function routeCaller(options: () => HumaRouteOptions): RouteCall {
+  return async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
     const o = options();
     const doFetch = o.fetch ?? globalThis.fetch;
     const extra = typeof o.headers === 'function' ? await o.headers() : (o.headers ?? {});
@@ -70,19 +89,6 @@ export function humaRouteHttp(options: () => HumaRouteOptions): HumaRoutes {
       message: `The chat route answered ${res.status} without the handler's JSON. Is \`api\` the handler's mount path?`,
       status: res.status,
     });
-  }
-
-  return {
-    listThreads: (signal) => call('GET', '/threads', undefined, signal),
-    createThread: (title, signal) => call('POST', '/threads', title === undefined ? {} : { title }, signal),
-    threadStatus: (id, signal) => call('GET', `/threads/${enc(id)}`, undefined, signal),
-    renameThread: (id, title, signal) => call('PATCH', `/threads/${enc(id)}`, { title }, signal),
-    archiveThread: (id, signal) => call('DELETE', `/threads/${enc(id)}`, undefined, signal),
-    history: (id, signal) => call('GET', `/threads/${enc(id)}/messages`, undefined, signal),
-    poll: (id, after, wait, signal) =>
-      call('GET', `/threads/${enc(id)}/messages?after=${enc(after)}&wait=${wait}`, undefined, signal),
-    send: (id, text, page, signal) => call('POST', `/threads/${enc(id)}/messages`, page ? { text, page } : { text }, signal),
-    stop: (id, signal) => call('POST', `/threads/${enc(id)}/stop`, undefined, signal),
   };
 }
 

@@ -133,6 +133,25 @@ async function onSend(text: string) {
 }
 ```
 
+## Group chats
+
+`useHumaGroups` and `useHumaGroup` (since 0.5.0) read `createHumaGroupHandler`'s routes: a
+group with your users and the humi they pick, like a group in HumaChat's console.
+
+```tsx
+const { groups, humas, create } = useHumaGroups({ api: '/api/groups' });
+const g = useHumaGroup({ api: '/api/groups', groupId });
+
+g.messages;                               // everyone's lines, live; each has author or huma
+g.working;                                // the humi working in the open thread
+await g.send('@Sales price this roof');   // @Name and @all are read from the text
+await g.stop(salesId);                    // or g.stop() for every working huma
+```
+
+`select(threadId)` opens a thread (`null` starts one on the next send); `addHuma`, `removeHuma`,
+`rename`, `remove`, `renameThread` and `archiveThread` change the group. A huma not in the
+handler's `humas` list answers `huma_not_allowed`.
+
 ## Errors
 
 `error` is a `HumaRouteError` (an `Error`) with `code`, `status` and `retryAfter`. Branch on
@@ -143,7 +162,9 @@ async function onSend(text: string) {
 | `invalid_request` | 400 | Empty text, bad body or cursor |
 | `message_too_long` | 400 | Over the handler's `maxChars` |
 | `unauthorized` | 401 | Your `auth()` returned null: sign in again |
-| `not_found` | 404 | Not this user's thread |
+| `not_found` | 404 | Not this user's thread (or group) |
+| `huma_not_allowed` | 400 | A group call named a huma the handler does not offer |
+| `huma_refused` | 400, 403 | HumaChat refused a huma on a group create or add (already in it, archived, or the key may not use it) |
 | `run_in_progress` | 409 | The huma is still answering in this thread (handler `whenBusy: 'refuse'`) |
 | `thread_archived` | 409 | The thread is archived: start a new one |
 | `run_not_started` | 409 | A stop came too early, after every retry |

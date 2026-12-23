@@ -2,6 +2,22 @@
 
 export { useHumaChat } from './useHumaChat.js';
 export { useHumaThreads } from './useHumaThreads.js';
+export { useHumaGroups } from './useHumaGroups.js';
+export { useHumaGroup } from './useHumaGroup.js';
+export { mentionsIn } from './services/mentionsIn.js';
+export type {
+  GroupView,
+  GroupMemberView,
+  GroupThreadView,
+  GroupMessageView,
+  GroupChatMessage,
+  GroupSendOptions,
+  HumaOption,
+  UseHumaGroupsOptions,
+  UseHumaGroupsResult,
+  UseHumaGroupOptions,
+  UseHumaGroupResult,
+} from './groupTypes.js';
 export { HumaRouteError } from './types.js';
 export { createDataHooks, createDataClient } from './createDataHooks.js';
 export type { DataHooks, DataClient } from './createDataHooks.js';

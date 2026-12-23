@@ -1,12 +1,14 @@
 # @humanikio/sdk/server
 
-Two handlers, each one route on the developer's server, Web standard in and out:
+Three handlers, each one route on the developer's server, Web standard in and out:
 
 - `createHumaChatHandler()`: each signed-in end user gets their own HumaChat threads, with
   limits. Spec: `docs/specs/v1.md` section 5. Most of this page.
 - `createDataHandler()`: the app's named queries and mutations on a namespace, run as the
   signed-in user, for `@humanikio/react`'s data hooks. Spec: `docs/specs/dataHooks.md`. See
   "Data handler" below.
+- `createHumaGroupHandler()`: group chats, the app's users and the humi they pick in one
+  conversation. Spec: `docs/specs/groups.md`. See "Group handler" below.
 
 ```
 browser (no key)          this handler                      Humanik API
@@ -70,6 +72,15 @@ HumaChat is never retried.
 | `services/messageView.ts` | `Message` → `MessageView`, roles and the strip |
 | `adapters/next.ts` | `@humanikio/sdk/server/next`, for either handler |
 | `adapters/express.ts` | `@humanikio/sdk/server/express`, for either handler |
+| `humaGroupHandler.ts` | Entry. `createHumaGroupHandler`, route matching, the 503/401/404 gates, the group check |
+| `routes/groupRouteContext.ts` | What the group routes share |
+| `routes/groupRoutes.ts` | Groups, the humas list, members |
+| `routes/groupThreadRoutes.ts` | A group's threads and messages: mentions, the from line, stop by huma |
+| `store/groupStore.ts` | The `GroupStore` contract |
+| `store/memoryGroups.ts` | `memoryGroups()`, for development |
+| `services/authorLine.ts` | The `[humanik-from]` line: who wrote a group message |
+| `services/groupMessageView.ts` | `Message` → `GroupMessageView` (`author`, `huma`) |
+| `services/routeError.ts` | The error table both chat handlers answer with |
 | `dataHandler.ts` | Entry. `createDataHandler`, route matching, the gates in order, the error table |
 | `routes/dataRoutes.ts` | Check the input, run the query or mutation, cut the answer down |
 | `services/defineData.ts` | `dataKit<User>()`: `query`, `mutation`, `define` |
@@ -183,3 +194,16 @@ order: `not_configured` (503) → `unauthorized` (401) → `not_found` (404; own
 120 a minute) → `invalid_input` (400, with `issues`) → `run`. A `DataError` goes through as
 written; Humanik's 429 as `rate_limited`; anything else is `query_failed` / `mutation_failed`
 (500), with Humanik's own text only in `onError`, because it names tables and columns.
+
+## Group handler
+
+```
+browser (no key)                 createHumaGroupHandler                          Humanik API
+useHumaGroup ──HTTP──▶  auth, group store, humas list, from line, limits ──▶  /group-chats/:id/...
+```
+
+HumaChat sees one member for all the app's users, the app, so the `GroupStore` keeps which user
+is in which group (a `GroupStore` in a database is the same shape as the `OwnershipStore`
+examples above, keyed by group). Each send starts with `[humanik-from user="…"]Name[/humanik-from]`
+so the humi know who is talking; it comes back as `author`. Mentions, adds and removes only ever
+name humi from `humas` (`huma_not_allowed` otherwise). Routes: `docs/specs/groups.md`.

@@ -78,3 +78,31 @@ threads. `@humanikio/react` is the hooks package that reads these routes. The ro
 table, the answer shapes and every error code are in `src/server/README.md` in the repo.
 
 Spec: `docs/specs/v1.md` in the repo.
+
+## Group chats
+
+Since 0.7.0 an app can make a group chat: your program and several humi in one conversation. A
+message wakes only the humi it mentions.
+
+```ts
+const group = await humanik.humachat.createGroup({ name: 'Roof leads', humaIds: [salesId, supportId] });
+const thread = await group.threads.create({ name: 'Job 114' });
+await group.messages.send({ threadId: thread.id, content: 'Price this roof', mentions: [salesId] });
+```
+
+`createHumaGroupHandler()` on `@humanikio/sdk/server` puts groups in your own app: your users
+make groups with the humi you list, every member of a group sees the same threads, and each
+line says who wrote it. Your `GroupStore` keeps which user is in which group (`memoryGroups()`
+for development):
+
+```ts
+const handler = createHumaGroupHandler({
+  humas: [{ id: process.env.SALES_HUMA_ID!, name: 'Sales' }],
+  auth: async (req) => (await getSession(req))?.userId ?? null,
+  author: async (req) => (await getSession(req))?.name ?? null,
+  groups: memoryGroups(), // swap for a database adapter in production
+});
+```
+
+Spec: `docs/specs/groups.md` in the repo.
+

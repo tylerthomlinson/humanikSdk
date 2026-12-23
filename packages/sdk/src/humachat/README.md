@@ -5,7 +5,9 @@ HumaChat as an app (`humanik.humachat`). Spec: `docs/specs/v1.md` section 4. API
 
 | File | Role |
 | --- | --- |
-| `humachatResource.ts` | Entry. `openDirectMessage(humaId)`, cached per huma |
+| `humachatResource.ts` | Entry. `openDirectMessage(humaId)`, cached per huma; `createGroup`, `group(id)` |
+| `groupChat.ts` | A group the app made: `threads`, `messages`, `members`, `get`, `rename`, `delete`, `stopAll` |
+| `groupMembersResource.ts` | `group.members`: list, addHuma, remove |
 | `directMessage.ts` | The `dm` handle: `threads`, `messages`, `waitForAnswer` |
 | `threadsResource.ts` | `dm.threads`: create, list, get, rename, archive, restore, delete, stop, unqueue |
 | `messagesResource.ts` | `dm.messages`: send, list, listAll, poll, watch, waitForAnswer |

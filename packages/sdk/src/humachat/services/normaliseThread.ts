@@ -9,6 +9,8 @@ import type { ApiThread } from '../humachatApiShapes.js';
 
 export function normaliseThread(raw: ApiThread): Thread {
   const workingOn: string[] = [];
+  // Who is working: the activity keys, a huma's id (or, for a huma on an office, the office's).
+  const workingBy = Object.entries(raw.activity ?? {}).filter(([, a]) => !!a).map(([key]) => key);
   let working = false;
   let progress: ThreadProgress | null = null;
   for (const a of Object.values(raw.activity ?? {})) {
@@ -37,6 +39,7 @@ export function normaliseThread(raw: ApiThread): Thread {
     lastMessageAt: raw.lastMessageAt ?? null,
     status: working ? 'working' : queued.length > 0 ? 'queued' : 'idle',
     workingOn,
+    workingBy,
     queued,
     progress,
     raw,

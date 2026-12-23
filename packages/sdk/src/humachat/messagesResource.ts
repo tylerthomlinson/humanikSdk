@@ -5,7 +5,8 @@
 
 import { APIUserAbortError } from '../errors/apiErrors.js';
 import type { Message, MessagePage, PollResult, RequestOptions, SentMessage, WaitOptions } from '../types.js';
-import { chatPath, type ApiMessage, type DirectMessageContext } from './humachatApiShapes.js';
+import type { Mention } from '../types.js';
+import { chatPath, type ApiMention, type ApiMessage, type DirectMessageContext } from './humachatApiShapes.js';
 import { normaliseMessage } from './services/normaliseMessage.js';
 import { waitForAnswer } from './services/waitForAnswer.js';
 
@@ -25,9 +26,19 @@ export class MessagesResource {
    * repeated, because a second one adds a message and starts the huma again.
    */
   async send(
-    params: { threadId: string; content: string; replyToMessageId?: string },
+    params: {
+      threadId: string;
+      content: string;
+      replyToMessageId?: string;
+      /**
+       * Group chats: who this message wakes (since 0.7.0). A message from an app that mentions no
+       * one wakes no huma. Ignored in a direct message, where the huma always wakes.
+       */
+      mentions?: Mention[];
+    },
     opts: RequestOptions = {},
   ): Promise<SentMessage> {
+    const mentions = toApiMentions(params.mentions);
     const res = await this.ctx.http.request<{ message: ApiMessage }>({
       method: 'POST',
       path: chatPath(this.ctx, '/messages'),
@@ -36,6 +47,7 @@ export class MessagesResource {
         threadId: params.threadId,
         content: params.content,
         ...(params.replyToMessageId ? { replyToMessageId: params.replyToMessageId } : {}),
+        ...(mentions.length > 0 ? { mentions } : {}),
       },
       retry: 'rateLimitOnly',
       ...opts,
@@ -121,6 +133,20 @@ export class MessagesResource {
       params,
     );
   }
+}
+
+/** The API's `mentions`: `'all'` once, then each named member once. */
+export function toApiMentions(list: Mention[] | undefined): ApiMention[] {
+  const out: ApiMention[] = [];
+  const seen = new Set<string>();
+  for (const m of list ?? []) {
+    const id = typeof m === 'string' ? m : m.id;
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    if (id === 'all') out.push({ memberId: 'all', displayName: 'all', type: 'all' });
+    else out.push({ memberId: id, displayName: (typeof m === 'string' ? undefined : m.name) || id, type: 'direct' });
+  }
+  return out;
 }
 
 function oldestFirst(list: ApiMessage[] | undefined): Message[] {

@@ -84,6 +84,11 @@ export interface Thread {
   status: ThreadStatus;
   /** Ids of the messages the huma is answering now. */
   workingOn: string[];
+  /**
+   * Who is working now: each huma's id (an office's id for a huma that runs on an office). In a
+   * direct message at most one; in a group chat, every huma busy in this thread. Since 0.7.0.
+   */
+  workingBy: string[];
   /** Ids of the messages waiting, in order. */
   queued: string[];
   /**
@@ -101,6 +106,24 @@ export interface ThreadProgress {
   text: string;
   /** When the text last changed, ISO 8601. */
   updatedAt: string;
+}
+
+/**
+ * Who a group message wakes: a member's id (a huma's id), `{ id, name }` to name it in the huma's
+ * prompt, or `'all'` for every huma in the group. A huma that is not mentioned is not woken.
+ */
+export type Mention = string | { id: string; name?: string };
+
+/** One member of a group chat (`group.members.list()`), since 0.7.0. */
+export interface GroupMember {
+  /** A huma's id, or the app's service account id for the app itself. */
+  id: string;
+  /** `app` is your program (the key), `huma` a huma; `person` and `agent` only in a group someone else changed. */
+  kind: 'app' | 'huma' | 'person' | 'agent';
+  name: string;
+  /** `owner` for whoever made the group. */
+  role: 'owner' | 'member';
+  raw: unknown;
 }
 
 export type StopResult = { stopped: true; runId: string | null } | { stopped: false; reason: 'nothing_running' };
