@@ -12,6 +12,11 @@ import { threadPath, type DirectMessageContext } from '../humachatApiShapes.js';
 export interface StopOptions extends RequestOptions {
   /** Try again while the work has not started yet. Default true. */
   retryNotStarted?: boolean;
+  /**
+   * Group chats: which huma to stop (its id, as in `thread.workingBy`). Needed when more than one
+   * huma works in the thread; without it that answers `nothing_running`. Since 0.7.0.
+   */
+  humaId?: string;
 }
 
 export interface StopTiming {
@@ -34,7 +39,7 @@ export async function stopThread(
       const res = await ctx.http.request<{ runId?: string; cancelled?: boolean }>({
         method: 'POST',
         path: threadPath(ctx, threadId, '/cancel'),
-        body: { workspaceId: ctx.workspaceId },
+        body: { workspaceId: ctx.workspaceId, ...(opts.humaId ? { officeId: opts.humaId } : {}) },
         retry: 'safe',
         signal: opts.signal,
         requestId: opts.requestId,

@@ -9,7 +9,13 @@ The routes they call: `packages/sdk/src/server/`.
 | `types.ts` | Public types, `HumaRouteError`, and the wire shapes (twin of the handler's `ThreadView` and `MessageView`) |
 | `useHumaChat.ts` | Entry hook: one thread's messages, send, stop, status |
 | `useHumaThreads.ts` | Entry hook: the user's thread list |
-| `transport/humaRouteHttp.ts` | UP: one function per handler route, the envelope, `HumaRouteError` |
+| `useHumaGroups.ts` | Entry hook: the user's groups and the humi they may add (spec `docs/specs/groups.md`) |
+| `useHumaGroup.ts` | Entry hook: one group: members, shared threads, live messages from everyone, send with mentions, stop by huma |
+| `groupTypes.ts` | Group types and wire shapes (twin of the group handler's views) |
+| `transport/groupRouteHttp.ts` | UP: one function per group handler route |
+| `services/mentionsIn.ts` | `@all` / `@Name` in a message's text → mentions |
+| `services/tabVisibility.ts` | Tab hidden or shown, and the one error conversion |
+| `transport/humaRouteHttp.ts` | UP: one function per handler route; `routeCaller`, the envelope and `HumaRouteError`, shared with the group routes |
 | `services/messageList.ts` | The list keyed by id, the pending message, `settleWaiting` (match by `answers`) |
 | `services/longPollLoop.ts` | The wait: poll with `after`, backoff, stop on 400/401/403/404 |
 | `actions/stopAnswer.ts` | Stop, retrying `409 run_not_started` |
