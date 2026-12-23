@@ -1,5 +1,11 @@
 # @humanikio/react
 
+## 0.5.0
+
+### Minor Changes
+
+- e233401: group chats: `humachat.createGroup` and `humachat.group(id)` with members, mentions on send and stop by huma; `thread.workingBy`; `createHumaGroupHandler` and `memoryGroups` on the server; `useHumaGroups` and `useHumaGroup` in react.
+
 ## 0.4.1
 
 ### Patch Changes
