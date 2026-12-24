@@ -1,5 +1,11 @@
 # @humanikio/sdk
 
+## 0.8.0
+
+### Minor Changes
+
+- c2cf805: Group pictures like the console's: `GET /groups` now gives each group up to three `faces` (humi first, never your app or the signed-in user), and `@humanikio/react` exports `GroupAvatar`, `HumaAvatar` and `PersonAvatar`, which draw the same faces as the Humanik console.
+
 ## 0.7.1
 
 ### Patch Changes
