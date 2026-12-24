@@ -9,6 +9,7 @@
 import { BadRequestError, PermissionDeniedError } from '../../errors/apiErrors.js';
 import type { GroupMember } from '../../types.js';
 import type { GroupRouteContext } from './groupRouteContext.js';
+import { eachAtMost } from '../concurrency/eachAtMost.js';
 import { plainObject } from '../services/jsonBody.js';
 import { failResponse, okResponse } from '../services/jsonResponses.js';
 
@@ -17,7 +18,16 @@ export interface GroupView {
   name: string;
   createdAt: string;
   lastMessageAt: string | null;
+  /**
+   * Up to three members for the group's picture (since 0.8.0): humi first, then people. Never your
+   * app or the signed-in user. Empty when the members could not be read.
+   */
+  faces: GroupMemberView[];
 }
+
+/** How many groups' members GET /groups reads at once. */
+const FACE_READS_AT_ONCE = 4;
+const MAX_FACES = 3;
 
 /** A member as the browser sees it. Your app is `app`, with no id: the key's id never leaves the server. */
 export interface GroupMemberView {
@@ -42,7 +52,25 @@ export function listHumas(ctx: GroupRouteContext): Response {
 export async function listGroups(ctx: GroupRouteContext): Promise<Response> {
   const entries = await ctx.groups.list(ctx.userId);
   entries.sort((a, b) => (b.lastSentAt ?? b.createdAt).localeCompare(a.lastSentAt ?? a.createdAt));
-  return okResponse(entries.map((e): GroupView => ({ id: e.id, name: e.name, createdAt: e.createdAt, lastMessageAt: e.lastSentAt ?? null })));
+  const faces = await eachAtMost(entries, FACE_READS_AT_ONCE, (e) => groupFaces(ctx, e.id));
+  return okResponse(entries.map((e, i): GroupView => ({
+    id: e.id, name: e.name, createdAt: e.createdAt, lastMessageAt: e.lastSentAt ?? null, faces: faces[i] ?? [],
+  })));
+}
+
+/** The members a group's picture shows. A failed read gives no faces, never a failed list. */
+async function groupFaces(ctx: GroupRouteContext, groupId: string): Promise<GroupMemberView[]> {
+  try {
+    const members = await ctx.client.humachat.group(groupId).members.list({ signal: ctx.signal });
+    return members
+      .filter((m) => m.kind !== 'app' && !(m.kind === 'person' && m.id === ctx.userId))
+      .sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'huma' ? -1 : 1))
+      .slice(0, MAX_FACES)
+      .map(memberView);
+  } catch (err) {
+    if (ctx.signal.aborted) throw err;
+    return [];
+  }
 }
 
 /** A new group with the user in it. `humaIds` must all be in the handler's `humas`. */
@@ -66,7 +94,7 @@ export async function createGroup(ctx: GroupRouteContext, body: unknown): Promis
   }
   const createdAt = new Date().toISOString();
   await ctx.groups.add(ctx.userId, { id: group.id, name, createdAt });
-  const view: GroupView = { id: group.id, name, createdAt, lastMessageAt: null };
+  const view: GroupView = { id: group.id, name, createdAt, lastMessageAt: null, faces: [] };
   return okResponse(view, 201);
 }
 

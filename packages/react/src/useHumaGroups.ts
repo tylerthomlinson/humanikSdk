@@ -38,7 +38,7 @@ export function useHumaGroups(options: UseHumaGroupsOptions): UseHumaGroupsResul
       try {
         const [g, h] = await Promise.all([routes.listGroups(abort.signal), routes.listHumas(abort.signal)]);
         if (abort.signal.aborted) return;
-        setGroups(g);
+        setGroups(g.map(withFaces));
         setHumas(h);
         setError(null);
       } catch (err) {
@@ -68,7 +68,7 @@ export function useHumaGroups(options: UseHumaGroupsOptions): UseHumaGroupsResul
   const create = useCallback(
     async (params: { name: string; humaIds?: string[] }): Promise<GroupView | null> => {
       try {
-        const g = await routes.createGroup(params.name, params.humaIds);
+        const g = withFaces(await routes.createGroup(params.name, params.humaIds));
         setGroups((list) => [g, ...list.filter((x) => x.id !== g.id)]);
         setError(null);
         return g;
@@ -82,4 +82,9 @@ export function useHumaGroups(options: UseHumaGroupsOptions): UseHumaGroupsResul
 
   const refresh = useCallback(() => load(true), [load]);
   return { groups, humas, create, refresh, status, error };
+}
+
+/** A server older than `@humanikio/sdk` 0.8.0 sends no faces: the list stays drawable. */
+function withFaces(g: GroupView): GroupView {
+  return Array.isArray(g.faces) ? g : { ...g, faces: [] };
 }

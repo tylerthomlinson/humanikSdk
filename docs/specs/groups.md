@@ -56,7 +56,7 @@ Options: `humas` (ids or `{ id, name }`, required), `auth`, `groups` (required),
 | Route | Does |
 | --- | --- |
 | `GET /humas` | `HumaOption[]` |
-| `GET /groups` · `POST /groups { name, humaIds? }` | The user's groups, newest activity first · make one (201) |
+| `GET /groups` · `POST /groups { name, humaIds? }` | The user's groups, newest activity first, each with `faces`: up to three members (humi first, then people; never the app or the user), for a group's picture (since 0.8.0; `[]` when its members could not be read) · make one (201, `faces: []`) |
 | `GET /groups/:g` · `PATCH { name }` · `DELETE` | `{ id, name, members: GroupMemberView[] }` · rename for everyone · delete for everyone |
 | `POST /groups/:g/members { humaId }` · `DELETE /groups/:g/members/:humaId` | Add (201) · remove a huma |
 | `GET /groups/:g/threads` · `POST { title? }` | `GroupThreadView[]` (with `status`, `workingBy`) · new thread |
@@ -80,3 +80,19 @@ already in the group, archived, or no `huma:use`).
   `@all` / `@Name` from the text when `mentions` is left out (`mentionsIn`, exported).
   `statusInterval` (3 s) while a huma works or for 20 s after a send; `idleInterval` (30 s)
   otherwise, which also reads threads and members. Both loops pause while the tab is hidden.
+
+## Group faces (0.8.0, 2026-12-23)
+
+Tyler asked for the command page's group picture in apps too. The console draws a group as up to
+three member faces (ChatAvatar `Cluster`). An app's list had only `{ id, name }`, so it could not
+draw that without opening every group.
+
+- **Server:** `GET /groups` reads each listed group's members (`group.members.list()`), at most 4 at
+  a time, and keeps three: humi first, then people. The app and the signed-in user are left out. A
+  group whose members cannot be read gets `faces: []`; the list itself does not fail. Read per
+  list call, never cached.
+- **React:** `GroupAvatar` draws `faces` (or `useHumaGroup`'s `members`) the way the console does;
+  `HumaAvatar` and `PersonAvatar` are exported with it. They are copies of hos-frontend
+  `components/huma/` (headed COPIED), with inline styles in place of Tailwind classes and the
+  animation CSS added to the page once by `faceStyles.ts`. The same id gives the same face as in
+  the console.

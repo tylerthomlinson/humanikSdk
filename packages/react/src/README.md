@@ -12,6 +12,7 @@ The routes they call: `packages/sdk/src/server/`.
 | `useHumaGroups.ts` | Entry hook: the user's groups and the humi they may add (spec `docs/specs/groups.md`) |
 | `useHumaGroup.ts` | Entry hook: one group: members, shared threads, live messages from everyone, send with mentions, stop by huma |
 | `groupTypes.ts` | Group types and wire shapes (twin of the group handler's views) |
+| `faces/` | `GroupAvatar`, `HumaAvatar`, `PersonAvatar`: the console's faces, copied from hos-frontend (its own README) |
 | `transport/groupRouteHttp.ts` | UP: one function per group handler route |
 | `services/mentionsIn.ts` | `@all` / `@Name` in a message's text → mentions |
 | `services/tabVisibility.ts` | Tab hidden or shown, and the one error conversion |

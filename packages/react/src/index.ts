@@ -3,6 +3,9 @@
 export { useHumaChat } from './useHumaChat.js';
 export { useHumaThreads } from './useHumaThreads.js';
 export { useHumaGroups } from './useHumaGroups.js';
+export { GroupAvatar, type GroupAvatarProps } from './faces/GroupAvatar.js';
+export { HumaAvatar, type HumaAvatarProps, type HumaState } from './faces/HumaAvatar.js';
+export { PersonAvatar, type PersonAvatarProps } from './faces/PersonAvatar.js';
 export { useHumaGroup } from './useHumaGroup.js';
 export { mentionsIn } from './services/mentionsIn.js';
 export type {

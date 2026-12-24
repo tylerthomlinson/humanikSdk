@@ -14,6 +14,12 @@ export interface GroupView {
   name: string;
   createdAt: string;
   lastMessageAt: string | null;
+  /**
+   * Up to three members for the group's picture (since 0.6.0, with `@humanikio/sdk` 0.8.0): humi
+   * first, then people, never your app or the signed-in user. Draw them with `GroupAvatar`. Empty
+   * when the server could not read the members, or from an older server.
+   */
+  faces: GroupMemberView[];
 }
 
 /** A huma users may add (`GET /humas`). */

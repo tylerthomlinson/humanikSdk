@@ -80,6 +80,27 @@ describe('groups', () => {
     expect(platform.calls.length).toBe(before);
   });
 
+  it('lists each group with up to three faces: humi first, never the app or the user', async () => {
+    const { platform, call, groupId } = await withGroup();
+    platform.personJoins(groupId, 'u_ana', 'Ana Ruiz');
+    platform.personJoins(groupId, 'u_cy', 'Cy Park');
+    platform.personJoins(groupId, 'u_dee', 'Dee Lo');
+    const list = await call('GET', '/groups');
+    expect(list.json.data[0].faces).toEqual([
+      { id: SALES_HUMA, kind: 'huma', name: 'Sales' },
+      { id: SUPPORT_HUMA, kind: 'huma', name: 'Support' },
+      { id: 'u_cy', kind: 'person', name: 'Cy Park' },
+    ]);
+  });
+
+  it('still lists a group whose members cannot be read, with no faces', async () => {
+    const { platform, call, groupId } = await withGroup();
+    platform.failMembersOf.add(groupId);
+    const list = await call('GET', '/groups');
+    expect(list.status).toBe(200);
+    expect(list.json.data).toEqual([expect.objectContaining({ id: groupId, faces: [] })]);
+  });
+
   it('shares a group when the app adds another user to the store', async () => {
     const { groups, call, as, groupId } = await withGroup();
     await groups.add('u_ben', { id: groupId, name: 'Roof leads', createdAt: new Date().toISOString() });
