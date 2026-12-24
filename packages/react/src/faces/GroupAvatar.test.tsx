@@ -19,7 +19,7 @@ const faces: GroupMemberView[] = [
 describe('GroupAvatar', () => {
   it('draws up to three faces, humi first, leaving out the app and the signed-in user', () => {
     const { container, getByRole } = render(<GroupAvatar faces={faces} selfId="u_ana" size={40} />);
-    const drawn = [...container.querySelectorAll('svg[aria-label]')].map((s) => s.getAttribute('aria-label'));
+    const drawn = Array.from(container.querySelectorAll('svg[aria-label]')).map((s) => s.getAttribute('aria-label'));
     expect(drawn).toEqual(['Sales (huma)', 'Support (huma)', 'Ben Ode']);
     expect(getByRole('img', { name: 'Sales, Support, Ben Ode' })).toBeTruthy();
   });
