@@ -13,7 +13,7 @@ const HUMA_NAMES: Record<string, string> = { [SALES_HUMA]: 'Sales', [SUPPORT_HUM
 
 interface FakeMember {
   id: string;
-  memberType: 'app' | 'ai';
+  memberType: 'app' | 'ai' | 'human';
   displayName: string;
   humaId?: string;
   role: 'owner' | 'member';
@@ -81,6 +81,14 @@ export class FakeGroupPlatform {
     });
     g.threads.get(threadId)!.working.delete(humaId);
     return id;
+  }
+
+  /** Groups whose member list answers 500 (to test that GET /groups still lists them, without faces). */
+  failMembersOf = new Set<string>();
+
+  /** A person joins in HumaChat itself (a person added them in the console). */
+  personJoins(groupId: string, uid: string, name: string): void {
+    this.groups.get(groupId)!.members.push({ id: uid, memberType: 'human', displayName: name, role: 'member' });
   }
 
   /** A person in the group writes in HumaChat itself (a group a person made, since 0.7.1). */
@@ -165,7 +173,7 @@ export class FakeGroupPlatform {
     }
 
     if (part === 'members') {
-      if (!id && method === 'GET') return ok({ members: g.members });
+      if (!id && method === 'GET') return this.failMembersOf.has(g.id) ? fail(500, 'Internal server error') : ok({ members: g.members });
       if (!id && method === 'POST') {
         if (body.memberType !== 'ai') return fail(400, 'An app can only add humi to a group chat (memberType "ai").');
         if (!this.usable.has(body.memberId)) return fail(403, 'This key may not use that huma (huma:use).');

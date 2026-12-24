@@ -66,6 +66,7 @@ HumaChat is never retried.
 | `store/memoryOwnership.ts` | `memoryOwnership()`, for development |
 | `concurrency/memoryLimiter.ts` | The `RateLimiter` contract and `memoryLimiter()` |
 | `concurrency/busyCheck.ts` | The archived/busy read before a send |
+| `concurrency/eachAtMost.ts` | Work on a list a few at a time, in order (the group faces in `GET /groups`) |
 | `services/jsonResponses.ts` | The `{ success, data }` / `{ success: false, error }` envelope |
 | `services/jsonBody.ts` | Reading and validating the request body |
 | `services/contextLine.ts` | The `[humanik-context]` wrapper, applied on send, stripped on the way back |
