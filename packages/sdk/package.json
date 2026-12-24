@@ -1,6 +1,6 @@
 {
   "name": "@humanikio/sdk",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Typed server client for the Humanik API (HumaChat first).",
   "repository": {
     "type": "git",
