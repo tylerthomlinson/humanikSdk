@@ -192,6 +192,20 @@ describe('messages', () => {
     expect(bens[0].author).toEqual({ name: 'Ana Ruiz', isYou: false });
   });
 
+  it('names a person who writes in HumaChat itself, and marks the viewer', async () => {
+    const { platform, groups, call, as, groupId } = await withGroup();
+    await groups.add('u_ben', { id: groupId, name: 'Roof leads', createdAt: new Date().toISOString() });
+    const sent = await call('POST', `/groups/${groupId}/threads/new/messages`, { text: 'Hello', mentions: ['all'] });
+    const threadId = sent.json.data.threadId;
+    platform.personSays(groupId, threadId, 'u_ben', 'Ben Ortiz', 'Sent from the console');
+
+    const ana = (await call('GET', `/groups/${groupId}/threads/${threadId}/messages`)).json.data.messages;
+    expect(ana[1]).toMatchObject({ role: 'user', content: 'Sent from the console', author: { name: 'Ben Ortiz', isYou: false }, huma: null });
+    as('u_ben');
+    const ben = (await call('GET', `/groups/${groupId}/threads/${threadId}/messages`)).json.data.messages;
+    expect(ben[1].author).toEqual({ name: 'Ben Ortiz', isYou: true });
+  });
+
   it('long-polls for new lines', async () => {
     const { platform, call, groupId } = await withGroup();
     const sent = await call('POST', `/groups/${groupId}/threads/new/messages`, { text: 'Q', mentions: [SUPPORT_HUMA] });

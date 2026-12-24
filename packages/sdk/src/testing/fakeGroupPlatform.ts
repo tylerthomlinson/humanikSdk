@@ -31,7 +31,7 @@ interface FakeThread {
 interface FakeMessage {
   id: string;
   senderId: string;
-  senderType: 'app' | 'ai';
+  senderType: 'app' | 'ai' | 'human';
   senderName: string;
   content: string;
   threadId: string;
@@ -80,6 +80,14 @@ export class FakeGroupPlatform {
       replyTo: init.replyTo ? { messageId: init.replyTo } : null,
     });
     g.threads.get(threadId)!.working.delete(humaId);
+    return id;
+  }
+
+  /** A person in the group writes in HumaChat itself (a group a person made, since 0.7.1). */
+  personSays(groupId: string, threadId: string, uid: string, name: string, content: string): string {
+    const g = this.groups.get(groupId)!;
+    const id = `msg_${++this.seq}`;
+    this.push(g, threadId, { id, senderId: uid, senderType: 'human', senderName: name, content, threadId, createdAt: this.now() });
     return id;
   }
 
