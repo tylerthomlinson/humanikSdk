@@ -79,7 +79,7 @@ HumaChat is never retried.
 | `store/groupStore.ts` | The `GroupStore` contract |
 | `store/memoryGroups.ts` | `memoryGroups()`, for development |
 | `services/authorLine.ts` | The `[humanik-from]` line: who wrote a group message |
-| `services/groupMessageView.ts` | `Message` → `GroupMessageView` (`author`, `huma`) |
+| `services/groupMessageView.ts` | `Message` → `GroupMessageView` (`author`, `huma`); a person writing in HumaChat itself gets `author` too (0.7.1) |
 | `services/routeError.ts` | The error table both chat handlers answer with |
 | `dataHandler.ts` | Entry. `createDataHandler`, route matching, the gates in order, the error table |
 | `routes/dataRoutes.ts` | Check the input, run the query or mutation, cut the answer down |

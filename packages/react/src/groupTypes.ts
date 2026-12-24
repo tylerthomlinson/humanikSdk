@@ -41,7 +41,10 @@ export interface GroupThreadView {
 
 /** A group message as the handler sends it: who wrote it, on top of a MessageView. */
 export interface GroupMessageView extends MessageView {
-  /** One of your users wrote it. `isYou`: the user reading. */
+  /**
+   * One of your users wrote it, or (since 0.5.1) a person in the group wrote it in HumaChat itself.
+   * `isYou`: the user reading.
+   */
   author: { name: string; isYou: boolean } | null;
   /** A huma wrote it. */
   huma: { id: string; name: string } | null;

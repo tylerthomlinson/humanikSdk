@@ -61,7 +61,7 @@ Options: `humas` (ids or `{ id, name }`, required), `auth`, `groups` (required),
 | `POST /groups/:g/members { humaId }` · `DELETE /groups/:g/members/:humaId` | Add (201) · remove a huma |
 | `GET /groups/:g/threads` · `POST { title? }` | `GroupThreadView[]` (with `status`, `workingBy`) · new thread |
 | `GET /groups/:g/threads/:t` · `PATCH { title }` · `DELETE` | `{ status, archived, progress, workingOn, queued, workingBy }` · rename · archive |
-| `GET .../messages` (`?after=&wait=`) | History, or one long-poll; `GroupMessageView` adds `author { name, isYou }` and `huma { id, name }` |
+| `GET .../messages` (`?after=&wait=`) | History, or one long-poll; `GroupMessageView` adds `author { name, isYou }` and `huma { id, name }`. Since 0.7.1 a person writing in HumaChat itself (the app was put in a group a person made) is `role: 'user'` with `author` from the sender name, `isYou` when their user id is the viewer's |
 | `POST .../messages { text, mentions?, page? }` | 202 `{ threadId, messageId, message }`; `:t = new` makes the thread |
 | `POST .../stop { humaId? }` | `{ stopped: humaId[] }`; without `humaId`, every working huma |
 

@@ -2,6 +2,11 @@
  * A group message as the browser sees it (createHumaGroupHandler, since 0.7.0). Like MessageView,
  * plus who wrote it: `author` for a line one of your users sent (from its `from` line, which is
  * taken off), `huma` for a huma's line. Service account ids never cross this line.
+ *
+ * Since 0.7.1, a group can also have people in it who write in HumaChat itself (the app was put in
+ * a group a person made). Their lines are `role: 'user'` with `author` set from HumaChat's sender
+ * name; `isYou` when their HumaChat user id is the viewer's id (an app whose users sign in with
+ * their HumanikOS account). In a direct message the same line stays `system` (messageView.ts).
  */
 
 import type { Message } from '../../types.js';
@@ -28,6 +33,14 @@ export function toGroupMessageView(message: Message, viewerId: string): GroupMes
     };
   }
   const senderId = (message.raw as { senderId?: unknown } | null)?.senderId;
+  if (message.from === 'human') {
+    return {
+      ...base,
+      role: 'user',
+      author: { name: message.senderName || 'Someone', isYou: typeof senderId === 'string' && senderId === viewerId },
+      huma: null,
+    };
+  }
   return {
     ...base,
     author: null,
