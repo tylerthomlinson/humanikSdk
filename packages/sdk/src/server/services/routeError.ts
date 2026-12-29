@@ -6,12 +6,21 @@
 import {
   APIError,
   APIUserAbortError,
+  BadRequestError,
   HumanikError,
   NotFoundError,
   RateLimitError,
   RunNotStartedYetError,
 } from '../../errors/apiErrors.js';
 import { failResponse } from './jsonResponses.js';
+
+/**
+ * A long-poll whose `after` is no longer in the thread: HumaChat answers 400 with
+ * this text, for a chat that was cleared. Any other 400 is an ordinary failure. 410 tells the browser to read the thread again instead of asking the same forever.
+ */
+export function afterGone(err: unknown): Response | null {
+  return err instanceof BadRequestError && err.message.includes('message not found in this chat') ? failResponse(410, 'after_not_found', 'That message is no longer in the thread.') : null;
+}
 
 /**
  * The error table in spec section 5.2. HumaChat's own 429 surfaces as rate_limited, its 404 as

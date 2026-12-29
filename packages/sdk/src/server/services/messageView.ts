@@ -3,7 +3,7 @@
  * fields never cross this line; the context prefix is stripped from the user's own lines.
  */
 
-import type { Message, MessageAuthor, SystemLine } from '../../types.js';
+import type { Message, MessageAuthor, PassedOn, SystemLine } from '../../types.js';
 import { stripContext } from './contextLine.js';
 
 export interface MessageView {
@@ -14,6 +14,8 @@ export interface MessageView {
   createdAt: string;
   answers: string[];
   systemLine: SystemLine | null;
+  /** Another huma's answer, passed on. The name only: no id crosses this line. */
+  passedOn: PassedOn | null;
   stopped: boolean;
 }
 
@@ -31,6 +33,7 @@ export function toMessageView(message: Message): MessageView {
     createdAt: message.createdAt,
     answers: message.answers,
     systemLine: message.systemLine,
+    passedOn: message.passedOn,
     stopped: message.stopped,
   };
 }

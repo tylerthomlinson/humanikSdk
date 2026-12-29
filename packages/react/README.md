@@ -89,6 +89,10 @@ What it does for you:
   `429` waits its `retryAfter`. A `400`, `401`, `403` or `404` ends the wait with `error`.
 - **Answers are matched by `answers`, never by position.** A line that answers something else
   does not end the wait. One line can answer several queued messages (`answersMessageIds`).
+- **An answer from another huma arrives later.** When the huma asks another huma, its first answer
+  says so and ends the wait. The real one comes minutes later with `passedOn: { from, delivered }`.
+  The hook shows it and calls `onAnswer`: it keeps reading an open thread for `followFor` ms after
+  its last line (default 15 minutes, only while the tab is shown, `0` turns it off).
 - **Platform lines end the wait.** A `systemLine` (`run_not_started`, `run_failed`) is kept in
   `messages` as is; branch on `systemLine.code` (`huma_busy`, `timeout`, …), never on `content`.
   It never resends.
@@ -169,6 +173,7 @@ handler's `humas` list answers `huma_not_allowed`.
 | `thread_archived` | 409 | The thread is archived: start a new one |
 | `run_not_started` | 409 | A stop came too early, after every retry |
 | `rate_limited`, `daily_cap` | 429 | Too many messages; `retryAfter` is in seconds |
+| `after_not_found` | 410 | The chat was cleared while it was open. The hook reads the thread again by itself, so it never shows as `error` |
 | `huma_unavailable` | 502 | HumaChat failed |
 | `not_configured` | 503 | The handler has no key or huma id |
 | `internal_error` | 500 | Your `auth()`, `context()` or store threw |

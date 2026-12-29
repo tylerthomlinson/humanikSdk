@@ -17,24 +17,29 @@ export function pendingMessage(text: string): HumaChatMessage {
     createdAt: new Date().toISOString(),
     answers: [],
     systemLine: null,
+    passedOn: null,
     stopped: false,
     pending: true,
   };
 }
 
-/** Adds lines from the server: a known id is replaced in place, a new one goes at the end. */
+/**
+ * Adds lines from the server (oldest first): a known id is replaced in place. A new one goes before
+ * the line that follows it in `incoming`, when that one is on screen already (it was posted before
+ * the user's last message but read after it), else at the end. Never by time: the user's own line
+ * carries the browser's clock.
+ */
 export function mergeMessages(list: HumaChatMessage[], incoming: MessageView[]): HumaChatMessage[] {
   if (incoming.length === 0) return list;
   const next = list.slice();
-  const at = new Map(next.map((m, i) => [m.id, i]));
-  for (const m of incoming) {
-    const view: HumaChatMessage = { ...m, pending: false };
-    const i = at.get(m.id);
-    if (i === undefined) {
-      at.set(m.id, next.length);
-      next.push(view);
-    } else {
+  let before = next.length;
+  for (let k = incoming.length - 1; k >= 0; k--) {
+    const view: HumaChatMessage = { ...incoming[k]!, pending: false };
+    const i = next.findIndex((m) => m.id === view.id);
+    if (i === -1) next.splice(before, 0, view);
+    else {
       next[i] = view;
+      before = i;
     }
   }
   return next;
@@ -55,9 +60,10 @@ export function dropMessage(list: HumaChatMessage[], id: string): HumaChatMessag
  * Settles the waits that `m` ends, and says whether it ended any. A line ends the wait for each
  * id it names in `answers` (never by position). A `run_not_started` line with no `answers` ends
  * the newest wait: the platform posts it with no reference today (spec 9.1 #3), as the answer to
- * the send it refused.
+ * the send it refused. Not a wait in `unread`: its own message comes later in the thread, so the line is
+ * about something older. Nor a line read before (`isNew` false): the thread is read whole again at times.
  */
-export function settleWaiting(waiting: Set<string>, m: MessageView): boolean {
+export function settleWaiting(waiting: Set<string>, m: MessageView, unread: ReadonlySet<string> = new Set(), isNew = true): boolean {
   if (m.role === 'user') return false;
   let hit = false;
   for (const id of [...waiting]) {
@@ -66,9 +72,9 @@ export function settleWaiting(waiting: Set<string>, m: MessageView): boolean {
       hit = true;
     }
   }
-  if (!hit && m.systemLine?.kind === 'run_not_started' && m.answers.length === 0 && waiting.size > 0) {
-    waiting.delete([...waiting][waiting.size - 1]!);
-    hit = true;
+  if (!hit && isNew && m.systemLine?.kind === 'run_not_started' && m.answers.length === 0) {
+    const newest = [...waiting].filter((id) => !unread.has(id)).pop();
+    if (newest !== undefined) hit = waiting.delete(newest);
   }
   return hit;
 }

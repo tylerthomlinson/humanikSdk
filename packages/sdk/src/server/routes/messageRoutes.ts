@@ -10,6 +10,7 @@ import { sendBlocker } from '../concurrency/busyCheck.js';
 import { applyContext } from '../services/contextLine.js';
 import { toMessageView } from '../services/messageView.js';
 import { failResponse, okResponse } from '../services/jsonResponses.js';
+import { afterGone } from '../services/routeError.js';
 
 /** History, oldest first. */
 export async function messageHistory(ctx: RouteContext, threadId: string): Promise<Response> {
@@ -26,7 +27,15 @@ export async function pollMessages(ctx: RouteContext, threadId: string, query: U
   if (!Number.isFinite(wait)) return failResponse(400, 'invalid_request', 'wait must be a number of seconds.');
   const held = Math.max(1, Math.min(ctx.maxWait, Math.min(50, wait)));
 
-  const result = await (await ctx.dm()).messages.poll({ threadId, after, wait: held }, { signal: ctx.signal });
+  const dm = await ctx.dm();
+  let result: Awaited<ReturnType<typeof dm.messages.poll>>;
+  try {
+    result = await dm.messages.poll({ threadId, after, wait: held }, { signal: ctx.signal });
+  } catch (err) {
+    const gone = afterGone(err);
+    if (gone) return gone;
+    throw err;
+  }
   const newest = result.messages[result.messages.length - 1];
   if (newest) await ctx.ownership.touch(ctx.userId, threadId, newest.createdAt || new Date().toISOString());
   return okResponse({ messages: result.messages.map(toMessageView), timedOut: result.timedOut });

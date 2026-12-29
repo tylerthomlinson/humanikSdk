@@ -441,6 +441,7 @@ function pendingLine(text: string): GroupChatMessage {
     createdAt: new Date().toISOString(),
     answers: [],
     systemLine: null,
+    passedOn: null,
     stopped: false,
     author: { name: '', isYou: true },
     huma: null,

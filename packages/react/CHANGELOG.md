@@ -1,5 +1,13 @@
 # @humanikio/react
 
+## 0.7.0
+
+### Minor Changes
+
+- When a huma asks another huma for help, its real answer comes minutes after the first one, as a message that answers none of yours. `useHumaChat` now shows it: the hook keeps reading an open thread for `followFor` ms after its last line (default 15 minutes, only while the tab is shown, `0` turns it off), and a send no longer skips lines posted before it. Such a message has `passedOn: { from, delivered }` in both packages, and `onAnswer` is called for it.
+
+  A chat that was cleared while it was open gets its next answer: a long-poll after a deleted message answers `410 after_not_found`, and the hook reads the thread again.
+
 ## 0.6.0
 
 ### Minor Changes

@@ -24,6 +24,7 @@ export function normaliseMessage(raw: ApiMessage): Message {
     createdAt: raw.createdAt ?? '',
     answers,
     systemLine: systemLineOf(raw.systemLine),
+    passedOn: raw.passedOn ? { from: raw.passedOn.from ?? '', delivered: raw.passedOn.notDelivered !== true } : null,
     stopped: raw.run?.status === 'stopped',
     raw,
   };

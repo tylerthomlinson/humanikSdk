@@ -20,6 +20,12 @@ describe('normaliseMessage', () => {
     expect(m.answers).toEqual(['m1', 'm2']);
   });
 
+  it('reads passedOn, and says when the answer was not delivered', () => {
+    expect(normaliseMessage(apiMessage({ id: 'a' }) as never).passedOn).toBeNull();
+    expect(normaliseMessage(apiMessage({ id: 'a', passedOn: { from: 'Billing' } }) as never).passedOn).toEqual({ from: 'Billing', delivered: true });
+    expect(normaliseMessage(apiMessage({ id: 'a', passedOn: { from: 'Billing', notDelivered: true } }) as never).passedOn).toEqual({ from: 'Billing', delivered: false });
+  });
+
   it('reads stopped from run.status', () => {
     expect(normaliseMessage(apiMessage({ id: 'a', run: { status: 'stopped' } }) as never).stopped).toBe(true);
     expect(normaliseMessage(apiMessage({ id: 'a', run: { status: 'complete' } }) as never).stopped).toBe(false);

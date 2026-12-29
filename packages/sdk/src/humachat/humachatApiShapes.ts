@@ -15,6 +15,7 @@ export interface ApiMessage {
   replyTo?: { messageId?: string } | null;
   answersMessageIds?: string[];
   systemLine?: { kind?: string; code?: string } | null;
+  passedOn?: { from?: string; notDelivered?: boolean } | null;
   /**
    * Sent on a huma's answer but not in the published schema yet: `status: 'stopped'` marks an
    * answer cut short by a stop (todo humachat-apps-doc-gaps.md item 2).

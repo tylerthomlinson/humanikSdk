@@ -34,6 +34,9 @@ for example `huma_busy`). Branch on those, never on text.
 - **`message.systemLine` is set only for `run_not_started` and `run_failed` lines.** Every
   other message has `systemLine: null`, so a line with a role other than `system` never carries
   one.
+- **An answer can be followed by another.** When a huma asks another huma for you, `run.answer()`
+  returns its first message, and the answer it was given arrives later as a new message with
+  `message.passedOn` set: `{ from, delivered }`. On every other message it is `null`.
 - **An abort you cause surfaces as `APIUserAbortError`**, not a native `AbortError`.
 
 The key needs `groupchat:send` and `groupchat:read` on the workspace and `huma:use` on the huma.
