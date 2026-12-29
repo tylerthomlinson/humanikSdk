@@ -49,6 +49,7 @@ export type {
   RequestOptions,
   Message,
   MessageAuthor,
+  PassedOn,
   SystemLine,
   SentMessage,
   Answer,

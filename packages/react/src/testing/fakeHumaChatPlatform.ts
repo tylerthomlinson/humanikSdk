@@ -33,6 +33,7 @@ interface FakeMessage {
   answersMessageIds?: string[];
   systemLine?: { kind: string; code: string } | null;
   run?: { status: string } | null;
+  passedOn?: { from: string; notDelivered?: true };
 }
 
 export interface AnswerInit {
@@ -41,6 +42,8 @@ export interface AnswerInit {
   answersMessageIds?: string[];
   systemLine?: { kind: 'run_not_started' | 'run_failed'; code: string };
   stopped?: boolean;
+  /** Another huma's answer, passed on by this one. */
+  passedOn?: { from: string; notDelivered?: true };
   /** Keep the thread working (another answer follows). */
   keepWorking?: boolean;
 }
@@ -53,6 +56,8 @@ export class FakeHumaChatPlatform {
   cancelMode: 'ok' | 'not_started' = 'ok';
   /** Real milliseconds a long-poll holds per second of `wait`. Small, so tests stay fast. */
   msPerWaitSecond = 5;
+  /** Every long-poll answers 400 with this text. */
+  pollFails: string | null = null;
   private seq = 0;
   private clock = Date.parse('2026-12-15T10:00:00.000Z');
   private waiters = new Set<() => void>();
@@ -101,6 +106,7 @@ export class FakeHumaChatPlatform {
       answersMessageIds: init.answersMessageIds,
       systemLine: init.systemLine ?? null,
       run: init.stopped ? { status: 'stopped' } : null,
+      ...(init.passedOn ? { passedOn: init.passedOn } : {}),
     });
     if (!init.keepWorking) {
       this.threads.get(threadId)!.working = null;
@@ -202,7 +208,8 @@ export class FakeHumaChatPlatform {
         const i = list.findIndex((m) => m.id === after);
         return i === -1 ? null : list.slice(i + 1);
       };
-      if (newer() === null) return failJson(400, 'Bad cursor');
+      if (this.pollFails) return failJson(400, this.pollFails);
+      if (newer() === null) return failJson(400, 'after: message not found in this chat');
       const holdMs = Number(query.wait ?? 0) * this.msPerWaitSecond;
       if (newer()!.length === 0 && holdMs > 0) {
         await new Promise<void>((resolve, reject) => {

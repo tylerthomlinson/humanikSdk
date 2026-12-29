@@ -18,7 +18,7 @@ The routes they call: `packages/sdk/src/server/`.
 | `services/tabVisibility.ts` | Tab hidden or shown, and the one error conversion |
 | `transport/humaRouteHttp.ts` | UP: one function per handler route; `routeCaller`, the envelope and `HumaRouteError`, shared with the group routes |
 | `services/messageList.ts` | The list keyed by id, the pending message, `settleWaiting` (match by `answers`) |
-| `services/longPollLoop.ts` | The wait: poll with `after`, backoff, stop on 400/401/403/404 |
+| `services/longPollLoop.ts` | The wait: poll with `after`, backoff, stop on 400/401/403/404; reads the thread again on a 410 (the chat was cleared) |
 | `actions/stopAnswer.ts` | Stop, retrying `409 run_not_started` |
 | `createDataHooks.ts` | Entry: `createDataHooks<AppData>` and `createDataClient`, bound to one route and one cache |
 | `dataTypes.ts` | Data hook types, read from the app's `typeof data`, and `DataRouteError` |

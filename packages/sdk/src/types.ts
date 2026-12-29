@@ -38,6 +38,14 @@ export interface SystemLine {
   code: string;
 }
 
+/** An answer another huma gave, passed on to this thread by the huma that asked it. */
+export interface PassedOn {
+  /** The name of the huma that answered. */
+  from: string;
+  /** False when the line says the answer could not be passed on, so it is not the answer. */
+  delivered: boolean;
+}
+
 export interface Message {
   id: string;
   threadId: string;
@@ -49,6 +57,11 @@ export interface Message {
   answers: string[];
   /** Set on a line the platform posted, not words the huma wrote. */
   systemLine: SystemLine | null;
+  /**
+   * Set when the huma asked another huma for help and this is what came of it. It comes after the
+   * answer to the user's message, which only said that it asked, and has no `answers`.
+   */
+  passedOn: PassedOn | null;
   /** The answer was cut short by `threads.stop()`; `content` is what was written by then. */
   stopped: boolean;
   /** The API's object, for fields outside this contract. */

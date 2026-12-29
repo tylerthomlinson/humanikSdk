@@ -53,6 +53,7 @@ export type {
   SendOptions,
   SendResult,
   StopResult,
+  PassedOn,
   SystemLine,
   ThreadStatus,
   ThreadView,

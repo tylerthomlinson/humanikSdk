@@ -15,9 +15,15 @@
  * for text the huma is still writing. Past `answerTimeout` the hook reports `answer_timeout` but
  * keeps waiting: the same loop asks once a minute, and when the huma is no longer working it
  * reads the thread, which shows the answer if it came.
+ *
+ * With nothing waiting, a third loop follows the thread for `followFor` ms after the last line
+ * (since 0.7.0): a huma that asks another huma answers once to say so, and posts the real answer
+ * minutes later, naming no message. A send stops that loop first and never moves the read position
+ * past lines not read yet.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { tabHidden, whenShown } from './services/tabVisibility.js';
 import { stopAnswer } from './actions/stopAnswer.js';
 import { longPollLoop, sleep } from './services/longPollLoop.js';
 import { confirmPending, dropMessage, mergeMessages, pendingMessage, settleWaiting, unansweredUserMessage } from './services/messageList.js';
@@ -44,6 +50,9 @@ const BUSY_CHECK_MS = 5_000;
 /** Past the answer limit: how often to ask whether the huma is still working (or `answerTimeout`, if shorter). */
 const LATE_CHECK_MS = 60_000;
 
+/** How long to keep reading an open thread after its last line: longer than most humi take to answer each other. */
+const DEFAULT_FOLLOW_MS = 15 * 60_000;
+
 /** What one thread on screen has in flight. Replaced (and its signal aborted) on a thread change. */
 interface Session {
   threadId: string | null;
@@ -55,7 +64,11 @@ interface Session {
   stopping: boolean;
   /** The user's messages still waiting for an answer. */
   waiting: Set<string>;
-  /** Answers already passed to onAnswer. */
+  /** Those of them the loop has not read back from the thread yet: lines read before them are older. */
+  unread: Set<string>;
+  /** Every line read from the thread so far. */
+  seen: Set<string>;
+  /** Answers already passed to onAnswer, and the lines loaded with the thread, which are not news. */
   reported: Set<string>;
   polling: boolean;
   /** The status loop (draft, and the checks past the limit) is running. */
@@ -66,6 +79,10 @@ interface Session {
   busy: boolean;
   /** The loop that watches `busy` work until it ends is running. */
   busyWatching: boolean;
+  /** The loop that reads the thread while nothing waits, or null. Aborted by a send. */
+  following: AbortController | null;
+  /** Epoch ms after which that loop ends. */
+  followUntil: number;
   /** The newest line seen, where a new poll starts. */
   cursor: string | null;
   deadline: number;
@@ -95,6 +112,8 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
     sending: 0,
     stopping: false,
     waiting: new Set(),
+    unread: new Set(),
+    seen: new Set(),
     reported: new Set(),
     polling: false,
     watching: false,
@@ -105,6 +124,8 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
     deadline: 0,
     adopted: null,
     creating: null,
+    following: null,
+    followUntil: 0,
   });
 
   const sync = useCallback(() => {
@@ -130,6 +151,9 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
     optsRef.current.onError?.(e);
   }, []);
 
+  /** The chat was cleared: its old lines go. A line still being sent stays; the rest is read again. */
+  const onCleared = useCallback(() => setMessages((prev) => prev.filter((m) => m.pending)), []);
+
   /** New lines from a poll: show them, settle the waits they answer, report each answer once. */
   const receive = useCallback(
     (x: Session, incoming: MessageView[]) => {
@@ -137,7 +161,10 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
       const newest = incoming[incoming.length - 1];
       if (newest) x.cursor = newest.id;
       for (const m of incoming) {
-        if (settleWaiting(x.waiting, m) && !x.reported.has(m.id)) {
+        const isNew = !x.seen.has(m.id);
+        x.seen.add(m.id);
+        x.unread.delete(m.id);
+        if ((settleWaiting(x.waiting, m, x.unread, isNew) || m.passedOn) && !x.reported.has(m.id)) {
           x.reported.add(m.id);
           optsRef.current.onAnswer?.({ ...m, pending: false });
         }
@@ -150,6 +177,47 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
       sync();
     },
     [sync],
+  );
+
+  /**
+   * Reads the open thread while nothing waits, until `followFor` ms after its last line. Quiet: a
+   * refusal (400, 401, 403, 404) ends it and is not reported, since the user asked for nothing;
+   * anything else is tried again until then.
+   */
+  const ensureFollowing = useCallback(
+    (x: Session, extend = false) => {
+      const followFor = optsRef.current.followFor ?? DEFAULT_FOLLOW_MS;
+      if (extend) x.followUntil = Date.now() + followFor;
+      if (x.following || x.polling || x.threadId === null || x.cursor === null) return;
+      if (x.waiting.size > 0 || x.sending > 0 || Date.now() >= x.followUntil) return;
+      const own = new AbortController();
+      const end = () => own.abort();
+      x.abort.signal.addEventListener('abort', end, { once: true });
+      x.following = own;
+      const epoch = x.epoch;
+      longPollLoop({
+        routes,
+        threadId: x.threadId,
+        after: x.cursor,
+        wait: optsRef.current.wait ?? DEFAULT_WAIT_SECONDS,
+        signal: own.signal,
+        waiting: () => (Date.now() < x.followUntil ? 1 : 0),
+        deadline: () => Infinity,
+        before: () => whenShown(own.signal),
+        onCleared,
+        onMessages: (incoming) => {
+          if (x.epoch !== epoch || own.signal.aborted) return;
+          if (incoming.some((m) => !x.seen.has(m.id))) x.followUntil = Date.now() + (optsRef.current.followFor ?? DEFAULT_FOLLOW_MS);
+          receive(x, incoming);
+        },
+      })
+        .catch(() => undefined)
+        .finally(() => {
+          x.abort.signal.removeEventListener('abort', end);
+          if (x.following === own) x.following = null;
+        });
+    },
+    [routes, receive, onCleared],
   );
 
   /**
@@ -200,10 +268,12 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
             break;
           }
         }
-        if (x.epoch === epoch) x.watching = false;
+        if (x.epoch !== epoch) return;
+        x.watching = false;
+        if (x.waiting.size === 0) ensureFollowing(x, true);
       })();
     },
-    [routes, receive, sync],
+    [routes, receive, sync, ensureFollowing],
   );
 
   /**
@@ -248,10 +318,12 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
           }
           break;
         }
-        if (x.epoch === epoch) x.busyWatching = false;
+        if (x.epoch !== epoch) return;
+        x.busyWatching = false;
+        ensureFollowing(x, true);
       })();
     },
-    [routes, receive],
+    [routes, receive, ensureFollowing],
   );
 
   /** Starts the long-poll loop unless one is running. */
@@ -269,6 +341,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
         signal,
         waiting: () => x.waiting.size,
         deadline: () => x.deadline,
+        onCleared,
         onMessages: (incoming) => {
           if (x.epoch === epoch) receive(x, incoming);
         },
@@ -292,10 +365,11 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
           x.polling = false;
           // A send that landed while the loop was ending still needs its answer.
           if (x.waiting.size > 0 && !signal.aborted) ensurePolling(x);
+          else if (!signal.aborted) ensureFollowing(x, true);
           sync();
         });
     },
-    [routes, receive, fail, sync, ensureWatching],
+    [routes, receive, onCleared, fail, sync, ensureWatching, ensureFollowing],
   );
 
   /** Shows another thread (or none): aborts what is in flight, loads the history. */
@@ -311,6 +385,8 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
         sending: 0,
         stopping: false,
         waiting: new Set(),
+        unread: new Set(),
+        seen: new Set(),
         reported: new Set(),
         polling: false,
         watching: false,
@@ -321,6 +397,8 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
         deadline: 0,
         adopted: null,
         creating: null,
+        following: null,
+        followUntil: 0,
       };
       session.current = x;
       setThreadId(id);
@@ -343,6 +421,10 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
         if (session.current !== x) return;
         setMessages((list) => mergeMessages(list, history.messages));
         x.loading = false;
+        for (const m of history.messages) {
+          x.seen.add(m.id);
+          x.reported.add(m.id);
+        }
         const newest = history.messages[history.messages.length - 1];
         if (newest) x.cursor ??= newest.id;
         if (live && live.status !== 'idle') {
@@ -364,6 +446,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
             ensureBusyWatch(x);
           }
         }
+        ensureFollowing(x, true);
         sync();
       } catch (err) {
         if (session.current !== x || isAbort(err, signal)) return;
@@ -372,7 +455,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
         fail(err);
       }
     },
-    [routes, ensurePolling, ensureWatching, ensureBusyWatch, fail, sync],
+    [routes, ensurePolling, ensureWatching, ensureBusyWatch, ensureFollowing, fail, sync],
   );
 
   // Load on mount and whenever the caller passes another thread.
@@ -385,6 +468,16 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
     }
     void switchTo(requested);
   }, [requested, switchTo]);
+
+  // Shown again after being hidden: the thread may have new lines, so read on for a while.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onChange = () => {
+      if (!tabHidden()) ensureFollowing(session.current, true);
+    };
+    document.addEventListener('visibilitychange', onChange);
+    return () => document.removeEventListener('visibilitychange', onChange);
+  }, [ensureFollowing]);
 
   // Abort everything on unmount.
   useEffect(
@@ -412,6 +505,9 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
       const local = pendingMessage(text);
       setMessages((prev) => [...prev, local]);
       x.sending += 1;
+      // One reader at a time: the wait below reads on from the same place.
+      x.following?.abort();
+      x.following = null;
       sync();
 
       // No abort signal: a send that may have reached the server is never cancelled or retried.
@@ -429,13 +525,13 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
         }
         setMessages((prev) => confirmPending(prev, local.id, res.messageId));
         x.waiting.add(res.messageId);
+        if (x.cursor !== null && !x.seen.has(res.messageId)) x.unread.add(res.messageId);
         x.deadline = Date.now() + (optsRef.current.answerTimeout ?? DEFAULT_ANSWER_TIMEOUT_MS);
-        // A new message waits again in the ordinary way, the earlier late ones with it. Past the
-        // limit the read position stays where it was, so a late answer posted before this message
-        // is still read.
-        const wasLate = x.late;
+        // A new message waits again in the ordinary way, the earlier late ones with it. The read
+        // position stays where it was, so a line posted before this message (a late answer, an
+        // answer passed on from another huma) is still read. Only a new thread has none.
         x.late = false;
-        if (!x.polling && !wasLate) x.cursor = res.messageId;
+        x.cursor ??= res.messageId;
         ensurePolling(x);
         ensureWatching(x);
         sync();
@@ -445,13 +541,14 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
           x.sending -= 1;
           if (target === null) x.creating = null;
           setMessages((prev) => dropMessage(prev, local.id));
+          ensureFollowing(x);
           sync();
           fail(err);
         }
         return null;
       }
     },
-    [routes, ensurePolling, ensureWatching, fail, sync],
+    [routes, ensurePolling, ensureWatching, ensureFollowing, fail, sync],
   );
 
   const stop = useCallback(async (): Promise<StopResult | null> => {

@@ -413,6 +413,145 @@ describe('the draft and a late answer', () => {
   });
 });
 
+describe('an answer passed on from another huma', () => {
+  async function askedAnother(opts: Partial<UseHumaChatOptions> = {}) {
+    const s = realRouteHandler({ maxWait: 1 });
+    const answers: HumaChatMessage[] = [];
+    const { result } = chat(s, { draftInterval: 0, wait: 1, onAnswer: (m) => answers.push(m), ...opts });
+    const res = (await act(() => result.current.send('Was it refunded?'))) as { threadId: string; messageId: string };
+    act(() => {
+      s.platform.answer(res.threadId, { replyTo: res.messageId, content: 'I have asked Billing.' });
+    });
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    const passOn = () => s.platform.answer(res.threadId, { content: 'Refunded on 9 December.', passedOn: { from: 'Billing' } });
+    const reads = () => s.calls.filter((c) => c.method === 'GET').length;
+    return { s, result, res, answers, passOn, reads };
+  }
+  const pause = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
+
+  it('shows by itself after the first answer, and is reported once', async () => {
+    const { result, answers, passOn } = await askedAnother();
+    act(() => void passOn());
+    await waitFor(() => expect(result.current.messages.at(-1)!.content).toBe('Refunded on 9 December.'));
+    expect(result.current.messages.at(-1)!.passedOn).toEqual({ from: 'Billing', delivered: true });
+    expect(result.current.status).toBe('idle');
+    expect(answers.map((m) => m.content)).toEqual(['I have asked Billing.', 'Refunded on 9 December.']);
+  });
+
+  it('is not skipped by a send, even when the hook was not following', async () => {
+    const { s, result, passOn } = await askedAnother({ followFor: 0 });
+    act(() => void passOn());
+    await pause(40);
+    expect(result.current.messages.some((m) => m.passedOn)).toBe(false);
+    const next = (await act(() => result.current.send('Any news?'))) as { threadId: string; messageId: string };
+    act(() => {
+      s.platform.answer(next.threadId, { replyTo: next.messageId, content: 'Yes, see above.' });
+    });
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    expect(result.current.messages.map((m) => m.content).sort()).toEqual(
+      ['Any news?', 'I have asked Billing.', 'Refunded on 9 December.', 'Was it refunded?', 'Yes, see above.'].sort(),
+    );
+    const at = (text: string) => result.current.messages.findIndex((m) => m.content === text);
+    expect(at('Refunded on 9 December.')).toBeLessThan(at('Any news?'));
+  });
+
+  it('does not take an older could-not-start line for the answer to a new message', async () => {
+    const { s, res, result, answers } = await askedAnother({ followFor: 0 });
+    act(() => {
+      s.platform.answer(res.threadId, { systemLine: { kind: 'run_not_started', code: 'huma_busy' }, content: 'Busy.' });
+    });
+    const next = (await act(() => result.current.send('Any news?'))) as { threadId: string; messageId: string };
+    await waitFor(() => expect(result.current.messages.some((m) => m.content === 'Busy.')).toBe(true));
+    expect(result.current.status).toBe('waiting');
+    act(() => {
+      s.platform.answer(next.threadId, { replyTo: next.messageId, content: 'Not yet.' });
+    });
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    expect(answers.at(-1)!.content).toBe('Not yet.');
+  });
+
+  it('does not report an old one again when the thread is opened', async () => {
+    const s = realRouteHandler({ maxWait: 1 });
+    const id = await seedOwned(s);
+    s.platform.answer(id, { content: 'From last week.', passedOn: { from: 'Billing' } });
+    s.platform.startWork(id);
+    const answers: HumaChatMessage[] = [];
+    const { result } = chat(s, { threadId: id, draftInterval: 20, wait: 1, onAnswer: (m) => answers.push(m) });
+    await waitFor(() => expect(result.current.status).toBe('working'));
+    act(() => {
+      s.platform.answer(id, { content: 'The daily report.' });
+    });
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    await pause(40);
+    expect(answers).toHaveLength(0);
+  });
+
+  it('gets the answer after the chat was cleared while it was open', async () => {
+    const { s, res, result, answers } = await askedAnother({ followFor: 0 });
+    s.platform.messages.get(res.threadId)!.length = 0;
+    const next = (await act(() => result.current.send('Still there?'))) as { threadId: string; messageId: string };
+    await pause(30);
+    act(() => {
+      s.platform.answer(next.threadId, { replyTo: next.messageId, content: 'Yes.' });
+    });
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    expect(answers.at(-1)!.content).toBe('Yes.');
+    expect(result.current.messages.map((m) => m.content)).toEqual(['Still there?', 'Yes.']);
+  });
+
+  it('reports a late answer though an old could-not-start line is read again with it', async () => {
+    const s = realRouteHandler({ maxWait: 1 });
+    const id = await seedOwned(s);
+    s.platform.answer(id, { systemLine: { kind: 'run_not_started', code: 'huma_busy' }, content: 'Busy.' });
+    const answers: HumaChatMessage[] = [];
+    const { result } = chat(s, { threadId: id, answerTimeout: 120, draftInterval: 0, wait: 1, followFor: 0, onAnswer: (m) => answers.push(m) });
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    const res = (await act(() => result.current.send('A long job'))) as { messageId: string };
+    await waitFor(() => expect(result.current.error?.code).toBe('answer_timeout'));
+    act(() => {
+      s.platform.answer(id, { replyTo: res.messageId, content: 'Done.' });
+    });
+    await waitFor(() => expect(result.current.status).toBe('idle'));
+    expect(answers.map((m) => m.content)).toEqual(['Done.']);
+  });
+
+  it('does not ask without a pause when every poll says the line is gone', async () => {
+    const { s, reads } = await askedAnother({ followFor: 300 });
+    s.platform.pollFails = 'after: message not found in this chat';
+    const before = reads();
+    await pause(600);
+    expect(reads() - before).toBeLessThan(12);
+    const later = reads();
+    await pause(900);
+    expect(reads() - later).toBeLessThan(4);
+  });
+
+  it('stops reading after followFor', async () => {
+    const { reads } = await askedAnother({ followFor: 60 });
+    await pause(120);
+    const after = reads();
+    await pause(80);
+    expect(reads()).toBe(after);
+  });
+
+  it('reads nothing while the tab is hidden, and reads again when it is shown', async () => {
+    const { result, passOn, reads } = await askedAnother();
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    try {
+      await pause(40);
+      const hidden = reads();
+      act(() => void passOn());
+      await pause(60);
+      expect(reads()).toBe(hidden);
+      state.mockReturnValue('visible');
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      await waitFor(() => expect(result.current.messages.at(-1)!.passedOn?.from).toBe('Billing'));
+    } finally {
+      state.mockRestore();
+    }
+  });
+});
+
 describe('aborting', () => {
   it('aborts the long-poll on unmount', async () => {
     const s = realRouteHandler();

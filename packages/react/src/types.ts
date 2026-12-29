@@ -25,6 +25,14 @@ export interface ThreadView {
   status: ThreadStatus;
 }
 
+/** An answer another huma gave, passed on to this thread by the huma that asked it. */
+export interface PassedOn {
+  /** The name of the huma that answered. */
+  from: string;
+  /** False when the line says the answer could not be passed on, so it is not the answer. */
+  delivered: boolean;
+}
+
 /** One message, as the handler sends it to the browser. */
 export interface MessageView {
   id: string;
@@ -36,6 +44,11 @@ export interface MessageView {
   answers: string[];
   /** Set on a platform line (busy, failed, not started). */
   systemLine: SystemLine | null;
+  /**
+   * Set when the huma asked another huma and this is what came of it. It arrives after the answer
+   * that said it asked. Null on every other line, absent from a handler older than sdk 0.9.0.
+   */
+  passedOn?: PassedOn | null;
   /** The answer was cut short by a stop; `content` is what was written by then. */
   stopped: boolean;
 }
@@ -91,7 +104,16 @@ export interface UseHumaChatOptions extends HumaRouteOptions {
    * Default 3000. 0 turns the draft off.
    */
   draftInterval?: number;
-  /** Called once for each line that ends a wait: an answer, a stopped answer or a platform line. */
+  /**
+   * How long, in milliseconds, the hook keeps reading the open thread after a line arrives or the
+   * tab is shown, though no message waits. That is how an answer another huma gave shows, minutes
+   * after the first answer. Default 15 minutes. No read runs while the tab is hidden. 0 turns it off.
+   */
+  followFor?: number;
+  /**
+   * Called once for each line that ends a wait (an answer, a stopped answer or a platform line),
+   * and for each answer passed on from another huma (`passedOn`), which ends no wait.
+   */
   onAnswer?: (message: HumaChatMessage) => void;
   onError?: (error: HumaRouteError) => void;
 }
