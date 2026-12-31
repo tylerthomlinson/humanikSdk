@@ -18,9 +18,16 @@ export interface HumaRoutes {
   ): Promise<{ status: ThreadStatus; archived: boolean; progress?: HumaDraft | null; workingOn?: string[]; queued?: string[] }>;
   renameThread(threadId: string, title: string, signal?: AbortSignal): Promise<ThreadView>;
   archiveThread(threadId: string, signal?: AbortSignal): Promise<{ id: string; archived: true }>;
-  history(threadId: string, signal?: AbortSignal): Promise<{ messages: MessageView[]; nextCursor: string | null }>;
+  /** The newest page, or the one before `cursor`. */
+  history(threadId: string, signal?: AbortSignal, cursor?: string): Promise<{ messages: MessageView[]; nextCursor: string | null }>;
   poll(threadId: string, after: string, wait: number, signal?: AbortSignal): Promise<{ messages: MessageView[]; timedOut: boolean }>;
-  send(threadId: string, text: string, page: PageContext | undefined, signal?: AbortSignal): Promise<{ threadId: string; messageId: string }>;
+  /** `messages`: the stored lines, one per file; only on a send with files. */
+  send(
+    threadId: string,
+    text: string,
+    page: PageContext | undefined,
+    files?: File[],
+  ): Promise<{ threadId: string; messageId: string; messages?: MessageView[] }>;
   stop(threadId: string, signal?: AbortSignal): Promise<{ stopped: boolean }>;
 }
 
@@ -37,12 +44,21 @@ export function humaRouteHttp(options: () => HumaRouteOptions): HumaRoutes {
     threadStatus: (id, signal) => call('GET', `/threads/${enc(id)}`, undefined, signal),
     renameThread: (id, title, signal) => call('PATCH', `/threads/${enc(id)}`, { title }, signal),
     archiveThread: (id, signal) => call('DELETE', `/threads/${enc(id)}`, undefined, signal),
-    history: (id, signal) => call('GET', `/threads/${enc(id)}/messages`, undefined, signal),
+    history: (id, signal, cursor) => call('GET', `/threads/${enc(id)}/messages${cursor ? `?cursor=${enc(cursor)}` : ''}`, undefined, signal),
     poll: (id, after, wait, signal) =>
       call('GET', `/threads/${enc(id)}/messages?after=${enc(after)}&wait=${wait}`, undefined, signal),
-    send: (id, text, page, signal) => call('POST', `/threads/${enc(id)}/messages`, page ? { text, page } : { text }, signal),
+    send: (id, text, page, files) => call('POST', `/threads/${enc(id)}/messages`, sendBody({ text, ...(page ? { page } : {}) }, files)),
     stop: (id, signal) => call('POST', `/threads/${enc(id)}/stop`, undefined, signal),
   };
+}
+
+/** A send's body: JSON, or with files a form with the same fields (everything but `text` as JSON text). */
+export function sendBody(fields: { text: string } & Record<string, unknown>, files: File[] = []): unknown {
+  if (files.length === 0) return fields;
+  const form = new FormData();
+  for (const [name, value] of Object.entries(fields)) form.append(name, typeof value === 'string' ? value : JSON.stringify(value));
+  for (const f of files) form.append('files', f, f.name);
+  return form;
 }
 
 /** The shared fetch for every route handler of this package (chat, groups). */
@@ -52,14 +68,16 @@ export function routeCaller(options: () => HumaRouteOptions): RouteCall {
     const doFetch = o.fetch ?? globalThis.fetch;
     const extra = typeof o.headers === 'function' ? await o.headers() : (o.headers ?? {});
     const headers: Record<string, string> = { accept: 'application/json', ...extra };
-    if (body !== undefined) headers['content-type'] = 'application/json';
+    const form = body instanceof FormData;
+    // A form's content type is set by fetch, with the boundary.
+    if (body !== undefined && !form) headers['content-type'] = 'application/json';
 
     let res: Response;
     try {
       res = await doFetch(`${o.api.replace(/\/+$/, '')}${path}`, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : form ? body : JSON.stringify(body),
         signal,
       });
     } catch (err) {

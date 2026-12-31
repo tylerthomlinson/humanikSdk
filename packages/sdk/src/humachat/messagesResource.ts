@@ -4,9 +4,10 @@
  */
 
 import { APIUserAbortError } from '../errors/apiErrors.js';
-import type { Message, MessagePage, PollResult, RequestOptions, SentMessage, WaitOptions } from '../types.js';
+import type { FileInput, Message, MessagePage, PollResult, RequestOptions, SentMessage, WaitOptions } from '../types.js';
 import type { Mention } from '../types.js';
 import { chatPath, type ApiMention, type ApiMessage, type DirectMessageContext } from './humachatApiShapes.js';
+import { fileForm } from './services/fileForm.js';
 import { normaliseMessage } from './services/normaliseMessage.js';
 import { waitForAnswer } from './services/waitForAnswer.js';
 
@@ -14,6 +15,8 @@ const PAGE_LIMIT = 100;
 const MAX_WAIT_SECONDS = 50;
 /** Extra time a long-poll request gets on top of its wait. */
 const LONG_POLL_MARGIN_MS = 15_000;
+/** The least time a send with files gets: up to 100 MB goes up, and is stored, before the answer. */
+const UPLOAD_TIMEOUT_MS = 5 * 60_000;
 
 export class MessagesResource {
   constructor(
@@ -24,11 +27,16 @@ export class MessagesResource {
   /**
    * Sends one message. Retried only on 429: a send that may have reached the API is never
    * repeated, because a second one adds a message and starts the huma again.
+   *
+   * With `files` (up to 20, 50 MB each, 100 MB together), `content` may be left out. Each file is
+   * its own message (`messages` on the result); the huma starts once, for all of them.
    */
   async send(
     params: {
       threadId: string;
-      content: string;
+      /** The text. May be left out only with `files`. */
+      content?: string;
+      files?: FileInput[];
       replyToMessageId?: string;
       /**
        * Group chats: who this message wakes (since 0.7.0). A message from an app that mentions no
@@ -39,23 +47,46 @@ export class MessagesResource {
     opts: RequestOptions = {},
   ): Promise<SentMessage> {
     const mentions = toApiMentions(params.mentions);
-    const res = await this.ctx.http.request<{ message: ApiMessage }>({
-      method: 'POST',
-      path: chatPath(this.ctx, '/messages'),
-      body: {
-        workspaceId: this.ctx.workspaceId,
-        threadId: params.threadId,
-        content: params.content,
-        ...(params.replyToMessageId ? { replyToMessageId: params.replyToMessageId } : {}),
-        ...(mentions.length > 0 ? { mentions } : {}),
-      },
-      retry: 'rateLimitOnly',
-      ...opts,
-    });
+    const content = params.content ?? '';
+    const files = params.files ?? [];
+    const res = await this.ctx.http.request<{ message: ApiMessage; messages?: ApiMessage[] }>(
+      files.length > 0
+        ? {
+            method: 'POST',
+            path: chatPath(this.ctx, '/messages/attachment'),
+            form: fileForm(
+              {
+                workspaceId: this.ctx.workspaceId,
+                threadId: params.threadId,
+                content,
+                replyToMessageId: params.replyToMessageId || undefined,
+                mentions: mentions.length > 0 ? JSON.stringify(mentions) : undefined,
+              },
+              files,
+            ),
+            retry: 'rateLimitOnly',
+            ...opts,
+            timeout: opts.timeout ?? Math.max(this.defaultTimeoutMs, UPLOAD_TIMEOUT_MS),
+          }
+        : {
+            method: 'POST',
+            path: chatPath(this.ctx, '/messages'),
+            body: {
+              workspaceId: this.ctx.workspaceId,
+              threadId: params.threadId,
+              content,
+              ...(params.replyToMessageId ? { replyToMessageId: params.replyToMessageId } : {}),
+              ...(mentions.length > 0 ? { mentions } : {}),
+            },
+            retry: 'rateLimitOnly',
+            ...opts,
+          },
+    );
     const message = normaliseMessage(res.message);
     const threadId = message.threadId === 'main' ? params.threadId : message.threadId;
     return {
       ...message,
+      messages: (res.messages?.length ? res.messages : [res.message]).map(normaliseMessage),
       waitForAnswer: (w: WaitOptions = {}) => this.waitForAnswer({ threadId, messageId: message.id, ...w }),
     };
   }

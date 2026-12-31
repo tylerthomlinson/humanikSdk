@@ -33,6 +33,24 @@ export interface PassedOn {
   delivered: boolean;
 }
 
+/** The file on a message. */
+export interface Attachment {
+  /** A signed link: use it as an image's `src` or a link. Anyone who has it can open the file. */
+  url: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number | null;
+  kind: 'image' | 'video' | 'audio' | 'file';
+}
+
+/** Files sent together: each is its own message, and they share `id`. The text is on the first. */
+export interface Album {
+  id: string;
+  /** The file's place, from 0. */
+  index: number;
+  size: number;
+}
+
 /** One message, as the handler sends it to the browser. */
 export interface MessageView {
   id: string;
@@ -51,6 +69,10 @@ export interface MessageView {
   passedOn?: PassedOn | null;
   /** The answer was cut short by a stop; `content` is what was written by then. */
   stopped: boolean;
+  /** The file on this message (since 0.8.0). Absent from a handler older than sdk 0.10.0. */
+  attachment?: Attachment | null;
+  /** Set when the file was sent together with others (since 0.8.0). */
+  album?: Album | null;
 }
 
 /** A message in `useHumaChat().messages`. */
@@ -120,6 +142,8 @@ export interface UseHumaChatOptions extends HumaRouteOptions {
 
 export interface SendOptions {
   page?: PageContext;
+  /** Files to send with the text, which may then be blank. The handler's `files` option must be on. */
+  files?: File[];
 }
 
 /** Where a send landed. */
@@ -155,6 +179,11 @@ export interface UseHumaChatResult {
    * Only a huma on managed agents has one.
    */
   draft: HumaDraft | null;
+  /** Older messages can be loaded (since 0.8.0, with sdk 0.10.0 on the server). */
+  hasOlder: boolean;
+  loadingOlder: boolean;
+  /** Puts the next 100 older messages at the top. True when some were added; a failure is in `error`. */
+  loadOlder: () => Promise<boolean>;
 }
 
 /** The huma's text so far (`UseHumaChatResult.draft`). */

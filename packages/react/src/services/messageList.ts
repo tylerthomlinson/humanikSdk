@@ -4,23 +4,27 @@
  */
 
 import type { HumaChatMessage, MessageView } from '../types.js';
+import { localFileLines, localLineId } from './localFiles.js';
 
 let localCounter = 0;
 
-/** The user's own message, shown the moment it is sent, under a temporary id. */
-export function pendingMessage(text: string): HumaChatMessage {
+/** The user's own message, shown the moment it is sent, under a temporary id: one line for each file. */
+export function pendingMessages(text: string, files: File[] = []): HumaChatMessage[] {
   localCounter += 1;
-  return {
-    id: `local_${Date.now().toString(36)}_${localCounter}`,
+  const id = `local_${Date.now().toString(36)}_${localCounter}`;
+  const createdAt = new Date().toISOString();
+  return localFileLines(files, id).map((line, i) => ({
+    id: localLineId(id, i),
     role: 'user',
-    content: text,
-    createdAt: new Date().toISOString(),
+    content: i === 0 ? text : '',
+    createdAt,
     answers: [],
     systemLine: null,
     passedOn: null,
     stopped: false,
+    ...line,
     pending: true,
-  };
+  }));
 }
 
 /**
@@ -45,15 +49,19 @@ export function mergeMessages(list: HumaChatMessage[], incoming: MessageView[]):
   return next;
 }
 
-/** The stored id replaces the temporary one, in the same place. */
-export function confirmPending(list: HumaChatMessage[], localId: string, messageId: string): HumaChatMessage[] {
-  // The poll may have brought the stored copy back first; then the temporary one just goes.
-  if (list.some((m) => m.id === messageId)) return list.filter((m) => m.id !== localId);
-  return list.map((m) => (m.id === localId ? { ...m, id: messageId, pending: false } : m));
+/**
+ * The stored lines replace the temporary ones, in the same place. `stored`: from a send with files;
+ * without it the one line keeps what it shows and takes the stored id.
+ */
+export function confirmPending<M extends HumaChatMessage>(list: M[], local: M[], messageId: string, stored?: Array<Omit<M, 'pending'>>): M[] {
+  const lines = stored?.length ? stored.map((m) => ({ ...m, pending: false }) as M) : [{ ...local[0]!, id: messageId, pending: false }];
+  // The poll may have brought a stored copy back first; then the temporary one just goes.
+  const fresh = lines.filter((l) => !list.some((m) => m.id === l.id));
+  return list.flatMap((m) => (m.id === local[0]!.id ? fresh : local.some((l) => l.id === m.id) ? [] : [m]));
 }
 
-export function dropMessage(list: HumaChatMessage[], id: string): HumaChatMessage[] {
-  return list.filter((m) => m.id !== id);
+export function dropMessages<M extends HumaChatMessage>(list: M[], gone: M[]): M[] {
+  return list.filter((m) => !gone.some((g) => g.id === m.id));
 }
 
 /**
@@ -79,13 +87,35 @@ export function settleWaiting(waiting: Set<string>, m: MessageView, unread: Read
   return hit;
 }
 
-/** The newest of the user's own messages that nothing in the list answers yet. */
+/**
+ * The newest of the user's own messages that nothing in the list answers yet. For files sent
+ * together that is the album's first line: the huma's answer names it, not the others.
+ */
 export function unansweredUserMessage(list: MessageView[]): MessageView | null {
   for (let i = list.length - 1; i >= 0; i--) {
     const m = list[i]!;
     if (m.role !== 'user') continue;
-    const answered = list.slice(i + 1).some((later) => later.role !== 'user' && later.answers.includes(m.id));
-    return answered ? null : m;
+    const first = (m.album && list.find((x) => x.id === m.album!.id)) || m;
+    const answered = list.slice(i + 1).some((later) => later.role !== 'user' && later.answers.some((id) => id === m.id || id === first.id));
+    return answered ? null : first;
   }
   return null;
+}
+
+/** An older page goes above everything on screen. Files of one album can be on both sides of the join. */
+export function prependOlder<M extends HumaChatMessage>(list: M[], older: Array<Omit<M, 'pending'>>): M[] {
+  const have = new Set(list.map((m) => m.id));
+  const fresh = older.filter((m) => !have.has(m.id)).map((m) => ({ ...m, pending: false }) as M);
+  return fresh.length === 0 ? list : albumsInOrder([...fresh, ...list]);
+}
+
+function albumsInOrder<M extends HumaChatMessage>(list: M[]): M[] {
+  const albums = new Map<string, M[]>();
+  for (const m of list) if (m.album) albums.set(m.album.id, [...(albums.get(m.album.id) ?? []), m]);
+  return list.flatMap((m) => {
+    if (!m.album) return [m];
+    const files = albums.get(m.album.id);
+    albums.delete(m.album.id);
+    return files ? files.sort((a, b) => a.album!.index - b.album!.index) : [];
+  });
 }

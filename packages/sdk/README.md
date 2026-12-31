@@ -76,6 +76,8 @@ const handler = createHumaChatHandler({
 export const { GET, POST, PATCH, DELETE } = toNextRoute(handler);
 ```
 
+`files: true` lets your users send files (off by default; `docs/specs/files.md` in the repo).
+
 The browser then talks only to `/api/huma` — no key, and every user is walled off in their own
 threads. `@humanikio/react` is the hooks package that reads these routes. The route
 table, the answer shapes and every error code are in `src/server/README.md` in the repo.

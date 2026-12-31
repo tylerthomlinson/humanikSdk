@@ -23,11 +23,14 @@ function productionWarning() {
 export function memoryLimiter(): RateLimiter {
   productionWarning();
   const hits = new Map<string, number[]>();
+  // Each key's own window, for the sweep: a minute's window must not clear a day's count.
+  const windows = new Map<string, number>();
 
   return {
     async hit(key, limit, windowSeconds) {
       const now = Date.now();
       const windowMs = windowSeconds * 1000;
+      windows.set(key, windowMs);
       const recent = (hits.get(key) ?? []).filter((at) => at > now - windowMs);
 
       if (recent.length >= limit) {
@@ -40,7 +43,10 @@ export function memoryLimiter(): RateLimiter {
       if (hits.size > STALE_SWEEP_AT) {
         for (const [k, list] of hits) {
           const newest = list[list.length - 1];
-          if (newest === undefined || newest <= now - windowMs) hits.delete(k);
+          if (newest === undefined || newest <= now - (windows.get(k) ?? windowMs)) {
+            hits.delete(k);
+            windows.delete(k);
+          }
         }
       }
       return null;

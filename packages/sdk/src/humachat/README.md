@@ -13,6 +13,7 @@ HumaChat as an app (`humanik.humachat`). Spec: `docs/specs/v1.md` section 4. API
 | `messagesResource.ts` | `dm.messages`: send, list, listAll, poll, watch, waitForAnswer |
 | `humachatApiShapes.ts` | The API's own shapes, and the paths |
 | `actions/stopThread.ts` | Stop, retrying the "not started yet" `409` |
+| `services/fileForm.ts` | The form of a send with files |
 | `services/normaliseMessage.ts` | API message → `Message` |
 | `services/normaliseThread.ts` | API thread → `Thread` (status from `activity` and `queue`) |
 | `services/waitForAnswer.ts` | The long-poll loop and answer matching |

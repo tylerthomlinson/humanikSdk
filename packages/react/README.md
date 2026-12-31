@@ -11,7 +11,7 @@ browser (no key)              your server                         Humanik API
 useHumaChat, useHumaThreads   auth, ownership, limits, context
 ```
 
-Hooks, nothing else: no components, no styles, no markdown. You render `messages` your own way.
+Hooks, and the console's faces (`GroupAvatar`, `HumaAvatar`, `PersonAvatar`). No chat components, no markdown. You render `messages` your own way.
 
 ```bash
 npm install @humanikio/react
@@ -72,12 +72,36 @@ Returns:
 | Field | |
 | --- | --- |
 | `messages` | `HumaChatMessage[]`, oldest first. The handler's `MessageView` plus `pending` |
-| `send(text, { page? })` | Resolves to `{ threadId, messageId }`, or `null` when refused (see `error`). Never rejects |
+| `send(text, { page?, files? })` | Resolves to `{ threadId, messageId }`, or `null` when refused (see `error`). Never rejects |
 | `stop()` | Stops the huma's answer. Resolves to `{ stopped }` (`false` when nothing was running), or `null` when it failed (see `error`). Never rejects |
 | `status` | `'loading' \| 'idle' \| 'sending' \| 'waiting' \| 'working' \| 'stopping'`. `working`: the huma is busy in this thread on something none of this user's messages wait for |
 | `error` | `HumaRouteError \| null`: the last failure, cleared on the next send |
 | `threadId` | The thread on screen; set after the first send when started with none |
 | `draft` | `{ text, updatedAt }` while a message waits and the huma has written something, else `null`. Show it as a draft answer; the answer replaces it and holds its text |
+
+### Files
+
+Turn on `files` on the route handler (sdk 0.10.0), then:
+
+```tsx
+const tray = useFileTray();
+<div {...tray.dropProps}>
+  {tray.isDragging && <p>Drop to attach</p>}
+  <textarea onPaste={tray.onPaste} />
+  <input type="file" multiple onChange={(e) => tray.add(e.target.files ?? [])} />
+</div>
+// Keep the files until the send has worked: the tray is the only copy.
+if (await chat.send(text, { files: tray.files })) tray.clear();
+```
+
+Show `tray.leftOut`, the files that did not fit. Each file comes back as its own message with
+`attachment: { url, fileName, mimeType, sizeBytes, kind }`; files sent together share `album.id`,
+and the text is on the first.
+
+### Older messages
+
+A chat opens on its newest 100 messages. While `hasOlder` is true, `loadOlder()` puts the 100
+before them at the top (`loadingOlder` while it reads). Keep the scroll position yourself.
 
 What it does for you:
 

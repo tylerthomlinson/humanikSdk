@@ -26,7 +26,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tabHidden, whenShown } from './services/tabVisibility.js';
 import { stopAnswer } from './actions/stopAnswer.js';
 import { longPollLoop, sleep } from './services/longPollLoop.js';
-import { confirmPending, dropMessage, mergeMessages, pendingMessage, settleWaiting, unansweredUserMessage } from './services/messageList.js';
+import { releaseLocalFiles } from './services/localFiles.js';
+import { useOlderPages } from './services/olderPages.js';
+import { confirmPending, dropMessages, mergeMessages, pendingMessages, prependOlder, settleWaiting, unansweredUserMessage } from './services/messageList.js';
 import { humaRouteHttp, isAbort } from './transport/humaRouteHttp.js';
 import {
   HumaRouteError,
@@ -151,8 +153,28 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
     optsRef.current.onError?.(e);
   }, []);
 
+  const onScreen = useRef(messages);
+  onScreen.current = messages;
+  const { hasOlder, loadingOlder, loadOlder, resetOlder } = useOlderPages<MessageView>({
+    read: (cursor, signal) => routes.history(session.current.threadId!, signal, cursor),
+    add: (older) => {
+      const have = new Set(onScreen.current.map((m) => m.id));
+      // Old lines are not news: they end no wait and are not given to `onAnswer`.
+      for (const m of older) {
+        session.current.seen.add(m.id);
+        session.current.reported.add(m.id);
+      }
+      setMessages((prev) => prependOlder(prev, older));
+      return older.filter((m) => !have.has(m.id)).length;
+    },
+    fail,
+  });
+
   /** The chat was cleared: its old lines go. A line still being sent stays; the rest is read again. */
-  const onCleared = useCallback(() => setMessages((prev) => prev.filter((m) => m.pending)), []);
+  const onCleared = useCallback(() => {
+    setMessages((prev) => prev.filter((m) => m.pending));
+    resetOlder(null);
+  }, [resetOlder]);
 
   /** New lines from a poll: show them, settle the waits they answer, report each answer once. */
   const receive = useCallback(
@@ -403,6 +425,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
       session.current = x;
       setThreadId(id);
       setMessages([]);
+      resetOlder(null);
       setError(null);
       setDraft(null);
       sync();
@@ -420,6 +443,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
         ]);
         if (session.current !== x) return;
         setMessages((list) => mergeMessages(list, history.messages));
+        resetOlder(history.nextCursor ?? null);
         x.loading = false;
         for (const m of history.messages) {
           x.seen.add(m.id);
@@ -455,7 +479,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
         fail(err);
       }
     },
-    [routes, ensurePolling, ensureWatching, ensureBusyWatch, ensureFollowing, fail, sync],
+    [routes, ensurePolling, ensureWatching, ensureBusyWatch, ensureFollowing, fail, sync, resetOlder],
   );
 
   // Load on mount and whenever the caller passes another thread.
@@ -492,7 +516,8 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
   const send = useCallback(
     async (text: string, opts: SendOptions = {}): Promise<SendResult | null> => {
       setError(null);
-      if (text.trim() === '') {
+      const files = opts.files ?? [];
+      if (text.trim() === '' && files.length === 0) {
         fail(new HumaRouteError({ code: 'invalid_request', message: 'The message is empty.', status: 0 }));
         return null;
       }
@@ -502,8 +527,8 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
       if (session.current !== x) x = session.current;
 
       const target = x.threadId;
-      const local = pendingMessage(text);
-      setMessages((prev) => [...prev, local]);
+      const local = pendingMessages(text, files);
+      setMessages((prev) => [...prev, ...local]);
       x.sending += 1;
       // One reader at a time: the wait below reads on from the same place.
       x.following?.abort();
@@ -511,7 +536,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
       sync();
 
       // No abort signal: a send that may have reached the server is never cancelled or retried.
-      const request = routes.send(target ?? 'new', text, opts.page ?? optsRef.current.page);
+      const request = routes.send(target ?? 'new', text, opts.page ?? optsRef.current.page, files);
       if (target === null) x.creating = request;
       try {
         const res = await request;
@@ -523,7 +548,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
           x.creating = null;
           setThreadId(res.threadId);
         }
-        setMessages((prev) => confirmPending(prev, local.id, res.messageId));
+        setMessages((prev) => confirmPending(prev, local, res.messageId, res.messages));
         x.waiting.add(res.messageId);
         if (x.cursor !== null && !x.seen.has(res.messageId)) x.unread.add(res.messageId);
         x.deadline = Date.now() + (optsRef.current.answerTimeout ?? DEFAULT_ANSWER_TIMEOUT_MS);
@@ -540,12 +565,14 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
         if (session.current === x) {
           x.sending -= 1;
           if (target === null) x.creating = null;
-          setMessages((prev) => dropMessage(prev, local.id));
+          setMessages((prev) => dropMessages(prev, local));
           ensureFollowing(x);
           sync();
           fail(err);
         }
         return null;
+      } finally {
+        releaseLocalFiles(local);
       }
     },
     [routes, ensurePolling, ensureWatching, ensureFollowing, fail, sync],
@@ -572,7 +599,7 @@ export function useHumaChat(options: UseHumaChatOptions): UseHumaChatResult {
     }
   }, [routes, fail, sync]);
 
-  return { messages, send, stop, status, error, threadId, draft };
+  return { messages, send, stop, status, error, threadId, draft, hasOlder, loadingOlder, loadOlder };
 }
 
 function asRouteError(err: unknown): HumaRouteError {

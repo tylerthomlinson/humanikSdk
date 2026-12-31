@@ -6,6 +6,7 @@
  * A user only ever adds humi from the handler's `humas` list, even where the key may use more.
  */
 
+import { createCap } from '../concurrency/createCap.js';
 import { BadRequestError, PermissionDeniedError } from '../../errors/apiErrors.js';
 import type { GroupMember } from '../../types.js';
 import type { GroupRouteContext } from './groupRouteContext.js';
@@ -85,6 +86,9 @@ export async function createGroup(ctx: GroupRouteContext, body: unknown): Promis
   }
   const unknown = (humaIds as string[]).filter((h) => !ctx.allowedHuma(h));
   if (unknown.length > 0) return failResponse(400, 'huma_not_allowed', 'A huma in humaIds is not one this app offers.');
+
+  const refused = await createCap(ctx);
+  if (refused) return refused;
 
   let group;
   try {

@@ -18,6 +18,7 @@ import type { RouteContext, RouteLimits } from './routes/routeContext.js';
 import { createThread, getThread, listThreads, NEW_THREAD_ID, removeThread, renameThread } from './routes/threadRoutes.js';
 import { messageHistory, pollMessages, sendMessage, stopAnswer } from './routes/messageRoutes.js';
 import { readJsonBody } from './services/jsonBody.js';
+import { fileLimits, readSendBody, type FileLimits } from './services/sendBody.js';
 import { failResponse } from './services/jsonResponses.js';
 import { errorResponse } from './services/routeError.js';
 
@@ -42,7 +43,15 @@ export interface HumaChatHandlerOptions<TNative = unknown> {
     maxChars?: number;
     perMinute?: number;
     perDay?: number;
+    /** Empty threads one user may make in a UTC day. Default 100. A first message's thread is not counted. */
+    createsPerDay?: number;
   };
+  /**
+   * Lets users send files with a message: `true` for HumaChat's limits (20 files, 50 MB each,
+   * 100 MB together), or lower ones. Off by default. Each upload is held in this server's memory
+   * while it is passed on. Since 0.10.0.
+   */
+  files?: boolean | Partial<FileLimits>;
   /** Defaults to memoryLimiter(). */
   limiter?: RateLimiter;
   /** 'refuse' → 409 run_in_progress. 'queue' → let HumaChat queue it. Default 'refuse'. */
@@ -62,7 +71,7 @@ export interface HumaChatHandler<TNative = unknown> {
 
 // maxChars stays well under hos-api's 1 MB request limit, so a long pasted prompt goes through.
 // The rate limits keep a public chat box from running up the account; raise them for staff apps.
-const DEFAULT_LIMITS: RouteLimits = { maxChars: 100_000, perMinute: 30, perDay: 1000 };
+const DEFAULT_LIMITS: RouteLimits = { maxChars: 100_000, perMinute: 30, perDay: 1000, createsPerDay: 100 };
 
 export function createHumaChatHandler<TNative = unknown>(
   opts: HumaChatHandlerOptions<TNative>,
@@ -73,8 +82,10 @@ export function createHumaChatHandler<TNative = unknown>(
     maxChars: opts.limits?.maxChars ?? DEFAULT_LIMITS.maxChars,
     perMinute: opts.limits?.perMinute ?? DEFAULT_LIMITS.perMinute,
     perDay: opts.limits?.perDay ?? DEFAULT_LIMITS.perDay,
+    createsPerDay: opts.limits?.createsPerDay ?? DEFAULT_LIMITS.createsPerDay,
   };
   const context = opts.context ?? (async () => null);
+  const uploads = fileLimits(opts.files);
   const maxWait = Math.max(1, Math.min(50, Math.round(opts.maxWait ?? 25)));
   let cachedClient: Humanik | null = opts.client ?? null;
 
@@ -169,14 +180,14 @@ export function createHumaChatHandler<TNative = unknown>(
             } else if (url.searchParams.has('wait')) {
               response = failResponse(400, 'invalid_request', 'wait needs the after parameter.');
             } else {
-              response = await messageHistory(ctx, route.threadId!);
+              response = await messageHistory(ctx, route.threadId!, url.searchParams.get('cursor'));
             }
             break;
           }
           case 'sendMessage': {
-            const body = await readJsonBody(request);
+            const body = await readSendBody(request, uploads);
             if (body.error) return body.error;
-            response = await sendMessage(ctx, route.threadId!, body.value);
+            response = await sendMessage(ctx, route.threadId!, body.value, body.files);
             break;
           }
           case 'stopAnswer':

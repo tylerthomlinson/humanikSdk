@@ -5,7 +5,7 @@
 
 import type { HumaDraft, HumaRouteOptions, PageContext, ThreadStatus } from '../types.js';
 import type { GroupMemberView, GroupMessageView, GroupThreadView, GroupView, HumaOption } from '../groupTypes.js';
-import { routeCaller } from './humaRouteHttp.js';
+import { routeCaller, sendBody } from './humaRouteHttp.js';
 
 export interface GroupRoutes {
   listHumas(signal?: AbortSignal): Promise<HumaOption[]>;
@@ -24,7 +24,7 @@ export interface GroupRoutes {
   ): Promise<{ status: ThreadStatus; archived: boolean; progress: HumaDraft | null; workingBy: string[] }>;
   renameThread(g: string, t: string, title: string, signal?: AbortSignal): Promise<GroupThreadView>;
   archiveThread(g: string, t: string, signal?: AbortSignal): Promise<unknown>;
-  history(g: string, t: string, signal?: AbortSignal): Promise<{ messages: GroupMessageView[] }>;
+  history(g: string, t: string, signal?: AbortSignal, cursor?: string): Promise<{ messages: GroupMessageView[]; nextCursor?: string | null }>;
   poll(g: string, t: string, after: string, wait: number, signal?: AbortSignal): Promise<{ messages: GroupMessageView[]; timedOut: boolean }>;
   send(
     g: string,
@@ -32,7 +32,8 @@ export interface GroupRoutes {
     text: string,
     mentions: string[],
     page: PageContext | undefined,
-  ): Promise<{ threadId: string; messageId: string; message?: GroupMessageView }>;
+    files?: File[],
+  ): Promise<{ threadId: string; messageId: string; message?: GroupMessageView; messages?: GroupMessageView[] }>;
   stop(g: string, t: string, humaId: string | undefined, signal?: AbortSignal): Promise<{ stopped: string[] }>;
 }
 
@@ -54,10 +55,11 @@ export function groupRouteHttp(options: () => HumaRouteOptions): GroupRoutes {
     threadStatus: (g, t, s) => call('GET', tp(g, t), undefined, s),
     renameThread: (g, t, title, s) => call('PATCH', tp(g, t), { title }, s),
     archiveThread: (g, t, s) => call('DELETE', tp(g, t), undefined, s),
-    history: (g, t, s) => call('GET', `${tp(g, t)}/messages`, undefined, s),
+    history: (g, t, s, cursor) => call('GET', `${tp(g, t)}/messages${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`, undefined, s),
     poll: (g, t, after, wait, s) => call('GET', `${tp(g, t)}/messages?after=${e(after)}&wait=${wait}`, undefined, s),
     // No signal: a send that may have reached the server is never cancelled or retried.
-    send: (g, t, text, mentions, page) => call('POST', `${tp(g, t)}/messages`, { text, mentions, ...(page ? { page } : {}) }),
+    send: (g, t, text, mentions, page, files) =>
+      call('POST', `${tp(g, t)}/messages`, sendBody({ text, mentions, ...(page ? { page } : {}) }, files)),
     stop: (g, t, humaId, s) => call('POST', `${tp(g, t)}/stop`, humaId ? { humaId } : {}, s),
   };
 }

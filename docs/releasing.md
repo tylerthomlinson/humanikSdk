@@ -47,6 +47,26 @@ message that contains "version packages", PR, merge. The publish job runs on tha
 and 0.2.0 went out this way: the action's `version` input read `true`, which runs the shell
 command `true` (fixed 2026-12-19).
 
+## Every place to update
+
+A release is not done until each of these is right. Go through the list on every version.
+
+| Place | What changes | When |
+| --- | --- | --- |
+| `docs/specs/*.md` here | The shape and the reason | First, before the code |
+| `packages/*/README.md` (shown on npm), `packages/sdk/src/server/README.md` | Options, returns, codes | A public name or option changed |
+| `.changeset/*.md` | One entry, both packages when the handler's routes changed | Every change a customer sees |
+| `CLAUDE.md` here | The list of specs | A new spec |
+| The public API reference: `humachat.yaml`, `namespaces.yaml` | The route the SDK calls. **It must be public before the SDK uses it** | A new route or field |
+| The public pages, docs.humanik.io `/docs/sdks/*` | `index`, `client`, `route-handler`, `react`, `groups`, `namespaces`, `data-hooks`: the page of what changed, its error table, and the version it needs | Every change a customer sees |
+| `examples/*` | Package versions, and code that used an old name | A breaking change |
+
+Do not write a current version number in prose: it goes out of date. The npm badge in `README.md`
+shows it. "Needs 0.10.0 or later" is fine, because it stays true.
+
+Humanik's own list (the private docs and the apps that run on the packages) is in hos-api
+`docs/humanikDocs/sdk.md`, *Every place to update on a release*.
+
 ## Where things live
 
 - Source: GitHub [`tylerthomlinson/humanikSdk`](https://github.com/tylerthomlinson/humanikSdk),

@@ -15,6 +15,9 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { localFileLines, localLineId, releaseLocalFiles } from './services/localFiles.js';
+import { useOlderPages } from './services/olderPages.js';
+import { confirmPending, dropMessages, prependOlder } from './services/messageList.js';
 import { mentionsIn } from './services/mentionsIn.js';
 import { sleep } from './services/longPollLoop.js';
 import { asRouteError, whenShown } from './services/tabVisibility.js';
@@ -80,6 +83,18 @@ export function useHumaGroup(options: UseHumaGroupOptions): UseHumaGroupResult {
     setError(e);
     optsRef.current.onError?.(e);
   }, []);
+
+  const onScreen = useRef(messages);
+  onScreen.current = messages;
+  const { hasOlder, loadingOlder, loadOlder, resetOlder } = useOlderPages<GroupMessageView>({
+    read: (cursor, signal) => routes.history(session.current!.groupId, session.current!.threadId!, signal, cursor),
+    add: (older) => {
+      const have = new Set(onScreen.current.map((m) => m.id));
+      setMessages((prev) => withAlbumAuthors(prependOlder(prev, older)));
+      return older.filter((m) => !have.has(m.id)).length;
+    },
+    fail,
+  });
 
   const wake = (x: Session) => {
     const all = [...x.wakers];
@@ -201,6 +216,7 @@ export function useHumaGroup(options: UseHumaGroupOptions): UseHumaGroupResult {
       session.current = x;
       setThreadId(id);
       setMessages([]);
+      resetOlder(null);
       setWorking([]);
       setDraft(null);
       if (id === null) return;
@@ -215,6 +231,7 @@ export function useHumaGroup(options: UseHumaGroupOptions): UseHumaGroupResult {
         ]);
         if (session.current !== x) return;
         setMessages(mergeLines([], h.messages));
+        resetOlder(h.nextCursor ?? null);
         x.cursor = h.messages[h.messages.length - 1]?.id ?? null;
         if (live) setWorkingOf(x, live.workingBy ?? [], live.progress);
       } catch (err) {
@@ -225,7 +242,7 @@ export function useHumaGroup(options: UseHumaGroupOptions): UseHumaGroupResult {
       void runLive(x);
       void runWatch(x);
     },
-    [routes, runLive, runWatch, fail],
+    [routes, runLive, runWatch, fail, resetOlder],
   );
 
   // A new group: load it, then open the thread asked for (or the newest).
@@ -238,6 +255,7 @@ export function useHumaGroup(options: UseHumaGroupOptions): UseHumaGroupResult {
     setThreads([]);
     setThreadId(null);
     setMessages([]);
+    resetOlder(null);
     setWorking([]);
     setDraft(null);
     setError(null);
@@ -264,7 +282,7 @@ export function useHumaGroup(options: UseHumaGroupOptions): UseHumaGroupResult {
       }
     })();
     return () => abort.abort();
-  }, [groupId, routes, open, fail]);
+  }, [groupId, routes, open, fail, resetOlder]);
 
   // Abort everything on unmount.
   useEffect(
@@ -296,18 +314,19 @@ export function useHumaGroup(options: UseHumaGroupOptions): UseHumaGroupResult {
       const x = session.current;
       if (groupId === null || !x) return null;
       setError(null);
-      if (text.trim() === '') {
+      const files = opts.files ?? [];
+      if (text.trim() === '' && files.length === 0) {
         fail(new HumaRouteError({ code: 'invalid_request', message: 'The message is empty.', status: 0 }));
         return null;
       }
       const mentions = opts.mentions ?? mentionsIn(text, humasRef.current);
-      const local = pendingLine(text);
-      setMessages((prev) => [...prev, local]);
+      const local = pendingLines(text, files);
+      setMessages((prev) => [...prev, ...local]);
       setSending((n) => n + 1);
       try {
-        const res = await routes.send(groupId, x.threadId ?? 'new', text, mentions, opts.page ?? optsRef.current.page);
+        const res = await routes.send(groupId, x.threadId ?? 'new', text, mentions, opts.page ?? optsRef.current.page, files);
         if (session.current !== x) return { threadId: res.threadId, messageId: res.messageId };
-        setMessages((prev) => confirmLine(prev, local.id, res.messageId, res.message));
+        setMessages((prev) => confirmPending(prev, local, res.messageId, res.messages ?? (res.message ? [res.message] : undefined)));
         x.hotUntil = Date.now() + HOT_AFTER_SEND_MS;
         if (x.threadId === null) {
           x.threadId = res.threadId;
@@ -323,11 +342,12 @@ export function useHumaGroup(options: UseHumaGroupOptions): UseHumaGroupResult {
         return { threadId: res.threadId, messageId: res.messageId };
       } catch (err) {
         if (session.current === x) {
-          setMessages((prev) => prev.filter((m) => m.id !== local.id));
+          setMessages((prev) => dropMessages(prev, local));
           fail(err);
         }
         return null;
       } finally {
+        releaseLocalFiles(local);
         setSending((n) => n - 1);
       }
     },
@@ -418,6 +438,9 @@ export function useHumaGroup(options: UseHumaGroupOptions): UseHumaGroupResult {
     stop,
     working,
     draft,
+    hasOlder,
+    loadingOlder,
+    loadOlder,
     addHuma,
     removeHuma,
     rename,
@@ -432,21 +455,25 @@ export function useHumaGroup(options: UseHumaGroupOptions): UseHumaGroupResult {
 
 let localCounter = 0;
 
-function pendingLine(text: string): GroupChatMessage {
+/** The user's own message before the server has it: one line for each file, the text on the first. */
+function pendingLines(text: string, files: File[]): GroupChatMessage[] {
   localCounter += 1;
-  return {
-    id: `local_${Date.now().toString(36)}_${localCounter}`,
+  const id = `local_${Date.now().toString(36)}_${localCounter}`;
+  const createdAt = new Date().toISOString();
+  return localFileLines(files, id).map((line, i) => ({
+    id: localLineId(id, i),
     role: 'user',
-    content: text,
-    createdAt: new Date().toISOString(),
+    content: i === 0 ? text : '',
+    createdAt,
     answers: [],
     systemLine: null,
     passedOn: null,
     stopped: false,
     author: { name: '', isYou: true },
     huma: null,
+    ...line,
     pending: true,
-  };
+  }));
 }
 
 /** Lines from the server: a known id replaced in place, a new one at the end. Never a duplicate. */
@@ -457,6 +484,10 @@ function mergeLines(list: GroupChatMessage[], incoming: GroupMessageView[]): Gro
   for (const m of incoming) {
     const view: GroupChatMessage = { ...m, pending: false };
     const i = at.get(m.id);
+    // Only an album's first line names its writer, and a poll may bring the others without it.
+    if (view.author === null && view.huma === null && view.album) {
+      view.author = next[i ?? at.get(view.album.id) ?? -1]?.author ?? null;
+    }
     if (i === undefined) {
       at.set(m.id, next.length);
       next.push(view);
@@ -465,8 +496,8 @@ function mergeLines(list: GroupChatMessage[], incoming: GroupMessageView[]): Gro
   return next;
 }
 
-/** The stored line (with the user's name) replaces the temporary one, in the same place. */
-function confirmLine(list: GroupChatMessage[], localId: string, messageId: string, stored?: GroupMessageView): GroupChatMessage[] {
-  if (list.some((m) => m.id === messageId)) return list.filter((m) => m.id !== localId);
-  return list.map((m) => (m.id === localId ? { ...m, ...(stored ?? {}), id: messageId, pending: false } : m));
+/** Only an album's first line names its writer: a page that ended inside an album gets it now. */
+function withAlbumAuthors(list: GroupChatMessage[]): GroupChatMessage[] {
+  const authors = new Map(list.filter((m) => m.author).map((m) => [m.id, m.author]));
+  return list.map((m) => (m.author === null && m.huma === null && m.album ? { ...m, author: authors.get(m.album.id) ?? null } : m));
 }

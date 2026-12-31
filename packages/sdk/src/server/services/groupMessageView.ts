@@ -12,13 +12,20 @@
 import type { Message } from '../../types.js';
 import { readAuthor } from './authorLine.js';
 import { stripContext } from './contextLine.js';
-import { toMessageView, type MessageView } from './messageView.js';
+import { albumsInOrder, toMessageView, type MessageView } from './messageView.js';
 
 export interface GroupMessageView extends MessageView {
   /** One of your users wrote it: their name, and whether it is the user reading. Else null. */
   author: { name: string; isYou: boolean } | null;
   /** A huma wrote it: its id and name. Else null. */
   huma: { id: string; name: string } | null;
+}
+
+/** A page of lines. Only an album's first message names its writer, so the others take it from there. */
+export function toGroupMessageViews(messages: Message[], viewerId: string): GroupMessageView[] {
+  const views = albumsInOrder(messages).map((m) => toGroupMessageView(m, viewerId));
+  const authors = new Map(views.filter((v) => v.author).map((v) => [v.id, v.author]));
+  return views.map((v) => (v.author === null && v.huma === null && v.album ? { ...v, author: authors.get(v.album.id) ?? null } : v));
 }
 
 export function toGroupMessageView(message: Message, viewerId: string): GroupMessageView {

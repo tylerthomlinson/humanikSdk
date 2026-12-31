@@ -21,6 +21,9 @@ export interface ApiMessage {
    * answer cut short by a stop (todo humachat-apps-doc-gaps.md item 2).
    */
   run?: { status?: string } | null;
+  attachment?: { url?: string; fileName?: string; mimeType?: string; sizeBytes?: number } | null;
+  attachmentKind?: string;
+  album?: { id?: string; index?: number; size?: number } | null;
   createdAt?: string;
 }
 

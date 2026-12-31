@@ -39,6 +39,7 @@ import {
   stopGroupThread,
 } from './routes/groupThreadRoutes.js';
 import { readJsonBody } from './services/jsonBody.js';
+import { fileLimits, readSendBody, type FileLimits } from './services/sendBody.js';
 import { failResponse } from './services/jsonResponses.js';
 import { errorResponse } from './services/routeError.js';
 
@@ -68,7 +69,14 @@ export interface HumaGroupHandlerOptions<TNative = unknown> {
    * is the one to answer. `nobody`: a huma works only when mentioned.
    */
   unmentioned?: Unmentioned;
-  limits?: { maxChars?: number; perMinute?: number; perDay?: number };
+  /** `createsPerDay`: new groups and empty threads together, per user per UTC day. Default 100. */
+  limits?: { maxChars?: number; perMinute?: number; perDay?: number; createsPerDay?: number };
+  /**
+   * Lets users send files with a message: `true` for HumaChat's limits (20 files, 50 MB each,
+   * 100 MB together), or lower ones. Off by default. Each upload is held in this server's memory
+   * while it is passed on. Since 0.10.0.
+   */
+  files?: boolean | Partial<FileLimits>;
   /** Defaults to memoryLimiter(). */
   limiter?: RateLimiter;
   /** Prefixed to each message, stripped on the way back, as in createHumaChatHandler. */
@@ -83,7 +91,7 @@ export interface HumaGroupHandler<TNative = unknown> {
   handle(request: Request, native?: TNative): Promise<Response>;
 }
 
-const DEFAULT_LIMITS: RouteLimits = { maxChars: 100_000, perMinute: 30, perDay: 1000 };
+const DEFAULT_LIMITS: RouteLimits = { maxChars: 100_000, perMinute: 30, perDay: 1000, createsPerDay: 100 };
 
 export function createHumaGroupHandler<TNative = unknown>(opts: HumaGroupHandlerOptions<TNative>): HumaGroupHandler<TNative> {
   const limiter = opts.limiter ?? memoryLimiter();
@@ -91,6 +99,7 @@ export function createHumaGroupHandler<TNative = unknown>(opts: HumaGroupHandler
     maxChars: opts.limits?.maxChars ?? DEFAULT_LIMITS.maxChars,
     perMinute: opts.limits?.perMinute ?? DEFAULT_LIMITS.perMinute,
     perDay: opts.limits?.perDay ?? DEFAULT_LIMITS.perDay,
+    createsPerDay: opts.limits?.createsPerDay ?? DEFAULT_LIMITS.createsPerDay,
   };
   const humas: HumaOption[] = [];
   for (const h of opts.humas ?? []) {
@@ -100,6 +109,7 @@ export function createHumaGroupHandler<TNative = unknown>(opts: HumaGroupHandler
   }
   const allowed = new Set(humas.map((h) => h.id));
   const context = opts.context ?? (async () => null);
+  const uploads = fileLimits(opts.files);
   const maxWait = Math.max(1, Math.min(50, Math.round(opts.maxWait ?? 25)));
   const unmentioned: Unmentioned = opts.unmentioned === 'nobody' ? 'nobody' : 'all';
   let cachedClient: Humanik | null = opts.client ?? null;
@@ -197,10 +207,10 @@ export function createHumaGroupHandler<TNative = unknown>(opts: HumaGroupHandler
           case 'messages':
             if (url.searchParams.has('after')) return await pollGroupMessages(ctx, g, t, url.searchParams);
             if (url.searchParams.has('wait')) return failResponse(400, 'invalid_request', 'wait needs the after parameter.');
-            return await groupHistory(ctx, g, t);
+            return await groupHistory(ctx, g, t, url.searchParams.get('cursor'));
           case 'send': {
-            const b = await body();
-            return b.error ?? (await sendGroupMessage(ctx, g, t, b.value));
+            const b = await readSendBody(request, uploads);
+            return b.error ?? (await sendGroupMessage(ctx, g, t, b.value, b.files));
           }
           case 'stop': {
             const b = await body();

@@ -7,6 +7,7 @@
 import type { ThreadStatus } from '../../types.js';
 import type { RouteContext } from './routeContext.js';
 import type { OwnershipEntry } from '../store/ownershipStore.js';
+import { createCap } from '../concurrency/createCap.js';
 import { plainObject } from '../services/jsonBody.js';
 import { failResponse, okResponse } from '../services/jsonResponses.js';
 
@@ -68,6 +69,8 @@ export async function createThread(ctx: RouteContext, body: unknown): Promise<Re
     return failResponse(400, 'invalid_request', `The title is limited to ${ctx.limits.maxChars} characters.`);
   }
 
+  const refused = await createCap(ctx);
+  if (refused) return refused;
   const thread = await (await ctx.dm()).threads.create({ name: title }, { signal: ctx.signal });
   const createdAt = thread.createdAt ?? new Date().toISOString();
   await ctx.ownership.add(ctx.userId, { id: thread.id, title, createdAt });
