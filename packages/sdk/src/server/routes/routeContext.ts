@@ -15,6 +15,8 @@ export interface RouteLimits {
   perMinute: number;
   /** Messages per user per UTC day. */
   perDay: number;
+  /** Empty threads and new groups per user per UTC day. */
+  createsPerDay: number;
 }
 
 export interface RouteContext {

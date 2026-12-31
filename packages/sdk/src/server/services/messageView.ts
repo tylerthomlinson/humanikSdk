@@ -3,7 +3,7 @@
  * fields never cross this line; the context prefix is stripped from the user's own lines.
  */
 
-import type { Message, MessageAuthor, PassedOn, SystemLine } from '../../types.js';
+import type { Album, Attachment, Message, MessageAuthor, PassedOn, SystemLine } from '../../types.js';
 import { stripContext } from './contextLine.js';
 
 export interface MessageView {
@@ -17,6 +17,10 @@ export interface MessageView {
   /** Another huma's answer, passed on. The name only: no id crosses this line. */
   passedOn: PassedOn | null;
   stopped: boolean;
+  /** The file on this message, with its signed link. Since 0.10.0. */
+  attachment: Attachment | null;
+  /** Files sent together: one message each, the text on the first. Since 0.10.0. */
+  album: Album | null;
 }
 
 function roleOf(from: MessageAuthor): MessageView['role'] {
@@ -35,5 +39,22 @@ export function toMessageView(message: Message): MessageView {
     systemLine: message.systemLine,
     passedOn: message.passedOn,
     stopped: message.stopped,
+    attachment: message.attachment,
+    album: message.album,
   };
+}
+
+/** An album's messages share one time, so the API may list them in any order: put them in theirs. */
+export function albumsInOrder(messages: Message[]): Message[] {
+  const out: Message[] = [];
+  const done = new Set<string>();
+  for (const m of messages) {
+    if (!m.album) out.push(m);
+    else if (!done.has(m.album.id)) {
+      done.add(m.album.id);
+      const id = m.album.id;
+      out.push(...messages.filter((x) => x.album?.id === id).sort((a, b) => a.album!.index - b.album!.index));
+    }
+  }
+  return out;
 }

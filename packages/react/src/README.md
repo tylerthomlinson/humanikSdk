@@ -7,6 +7,8 @@ The routes they call: `packages/sdk/src/server/`.
 | --- | --- |
 | `index.ts` | Entry: re-exports only |
 | `types.ts` | Public types, `HumaRouteError`, and the wire shapes (twin of the handler's `ThreadView` and `MessageView`) |
+| `services/olderPages.ts` | `hasOlder`, `loadOlder()`: older history for both chat hooks |
+| `useFileTray.ts` | Entry hook: the files waiting to be sent (drop, paste, pick) and their limits |
 | `useHumaChat.ts` | Entry hook: one thread's messages, send, stop, status |
 | `useHumaThreads.ts` | Entry hook: the user's thread list |
 | `useHumaGroups.ts` | Entry hook: the user's groups and the humi they may add (spec `docs/specs/groups.md`) |
@@ -28,7 +30,7 @@ The routes they call: `packages/sdk/src/server/`.
 | `services/queryCache.ts` | Answers keyed by name + stable JSON input; one request at a time; invalidate |
 | `testing/` | Not published: a stateful fake HumaChat, and the real chat and data handlers served as `fetch` |
 
-The flow of a send (`useHumaChat.ts`): `pendingMessage` → `humaRouteHttp.send` →
+The flow of a send (`useHumaChat.ts`): `pendingMessages` (one line per file, `services/localFiles.ts`) → `humaRouteHttp.send` →
 `confirmPending` → `longPollLoop` → `mergeMessages` + `settleWaiting` on each batch → `onAnswer`.
 
 Tests (`*.test.tsx`, jsdom) run the hooks against the real `createHumaChatHandler` with

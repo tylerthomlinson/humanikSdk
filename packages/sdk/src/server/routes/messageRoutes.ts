@@ -8,14 +8,14 @@ import type { RouteContext } from './routeContext.js';
 import { NEW_THREAD_ID } from './threadRoutes.js';
 import { sendBlocker } from '../concurrency/busyCheck.js';
 import { applyContext } from '../services/contextLine.js';
-import { toMessageView } from '../services/messageView.js';
+import { albumsInOrder, toMessageView } from '../services/messageView.js';
 import { failResponse, okResponse } from '../services/jsonResponses.js';
 import { afterGone } from '../services/routeError.js';
 
-/** History, oldest first. */
-export async function messageHistory(ctx: RouteContext, threadId: string): Promise<Response> {
-  const page = await (await ctx.dm()).messages.list({ threadId }, { signal: ctx.signal });
-  return okResponse({ messages: page.messages.map(toMessageView), nextCursor: page.nextCursor });
+/** One page of history, oldest first: the newest, or the one before `cursor` (a page's `nextCursor`). */
+export async function messageHistory(ctx: RouteContext, threadId: string, cursor: string | null): Promise<Response> {
+  const page = await (await ctx.dm()).messages.list({ threadId, cursor: cursor || undefined }, { signal: ctx.signal });
+  return okResponse({ messages: albumsInOrder(page.messages).map(toMessageView), nextCursor: page.nextCursor });
 }
 
 /** One long-poll: the lines after `after`, held open up to `maxWait` seconds. */
@@ -38,20 +38,22 @@ export async function pollMessages(ctx: RouteContext, threadId: string, query: U
   }
   const newest = result.messages[result.messages.length - 1];
   if (newest) await ctx.ownership.touch(ctx.userId, threadId, newest.createdAt || new Date().toISOString());
-  return okResponse({ messages: result.messages.map(toMessageView), timedOut: result.timedOut });
+  return okResponse({ messages: albumsInOrder(result.messages).map(toMessageView), timedOut: result.timedOut });
 }
 
 /**
- * A send. `threadId` of `new` makes the thread first, named from the first line of the text.
+ * A send. `threadId` of `new` makes the thread first, named from the first line of the text (or
+ * the first file's name). With files the text may be blank, and `messages` in the answer holds the
+ * stored lines, one for each file.
  * A send that reaches HumaChat is never retried here: on failure the message may already be
  * stored, and the browser keeps the copy it already showed.
  */
-export async function sendMessage(ctx: RouteContext, threadId: string, body: unknown): Promise<Response> {
+export async function sendMessage(ctx: RouteContext, threadId: string, body: unknown, files: File[] = []): Promise<Response> {
   // Validate and rate-limit before the direct message is opened, so a refused send makes no
   // HumaChat call at all.
   if (!plainBody(body)) return failResponse(400, 'invalid_request', 'The body must be a JSON object with a text.');
   const text = typeof body.text === 'string' ? (body.text as string) : '';
-  if (text.trim() === '') return failResponse(400, 'invalid_request', 'text is required and may not be blank.');
+  if (text.trim() === '' && files.length === 0) return failResponse(400, 'invalid_request', 'text is required and may not be blank.');
   if (text.length > ctx.limits.maxChars) {
     return failResponse(400, 'message_too_long', `Messages are limited to ${ctx.limits.maxChars} characters.`);
   }
@@ -69,7 +71,7 @@ export async function sendMessage(ctx: RouteContext, threadId: string, body: unk
   const dm = await ctx.dm();
   let target = threadId;
   if (threadId === NEW_THREAD_ID) {
-    const name = threadNameFrom(text);
+    const name = threadNameFrom(text.trim() === '' ? (files[0]?.name ?? '') : text);
     const created = await dm.threads.create({ name }, { signal: ctx.signal });
     await ctx.ownership.add(ctx.userId, { id: created.id, title: created.name, createdAt: created.createdAt ?? new Date().toISOString() });
     target = created.id;
@@ -80,9 +82,9 @@ export async function sendMessage(ctx: RouteContext, threadId: string, body: unk
   }
 
   const prefix = await ctx.context(ctx.request, body);
-  const sent = await dm.messages.send({ threadId: target, content: applyContext(text, prefix) }, { signal: ctx.signal });
+  const sent = await dm.messages.send({ threadId: target, content: applyContext(text, prefix), files }, { signal: ctx.signal });
   if (threadId !== NEW_THREAD_ID) await ctx.ownership.touch(ctx.userId, target, new Date().toISOString());
-  return okResponse({ threadId: target, messageId: sent.id }, 202);
+  return okResponse({ threadId: target, messageId: sent.id, ...(files.length > 0 ? { messages: sent.messages.map(toMessageView) } : {}) }, 202);
 }
 
 /** Stop the huma's current answer. The client retries the "not started yet" 409. */

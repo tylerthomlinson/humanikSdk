@@ -12,6 +12,8 @@ export interface RecordedCall {
   url: URL;
   headers: Record<string, string>;
   body: any;
+  /** The form of a send with files. */
+  form?: FormData;
 }
 
 export interface FakeReply {
@@ -40,6 +42,7 @@ export class FakeHumanikApi {
       url: new URL(String(input)),
       headers: { ...(init?.headers as Record<string, string>) },
       body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      ...(init?.body instanceof FormData ? { form: init.body } : {}),
     };
     this.calls.push(call);
     const handler = this.replies[Math.min(this.calls.length - 1, this.replies.length - 1)];

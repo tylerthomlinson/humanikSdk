@@ -2,6 +2,7 @@
 
 export { useHumaChat } from './useHumaChat.js';
 export { useHumaThreads } from './useHumaThreads.js';
+export { useFileTray, type FileTray, type FileTrayOptions, type LeftOutFile } from './useFileTray.js';
 export { useHumaGroups } from './useHumaGroups.js';
 export { GroupAvatar, type GroupAvatarProps } from './faces/GroupAvatar.js';
 export { HumaAvatar, type HumaAvatarProps, type HumaState } from './faces/HumaAvatar.js';
@@ -43,6 +44,8 @@ export type {
   UseMutationResult,
 } from './dataTypes.js';
 export type {
+  Attachment,
+  Album,
   HumaChatMessage,
   HumaChatStatus,
   HumaDraft,

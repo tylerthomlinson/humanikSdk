@@ -8,7 +8,8 @@ The parent `~/Desktop/humanik/CLAUDE.md` also applies (push-notes, closing proto
 ## Read first
 
 - `docs/README.md`: map of the dev docs (how we develop, package and release).
-- `docs/specs/v1.md`: what v1 ships, `docs/specs/namespaces.md` for the namespaces client, and
+- `docs/specs/v1.md`: what v1 ships, `docs/specs/namespaces.md` for the namespaces client, `docs/specs/groups.md` for
+  group chats, `docs/specs/files.md` for files in chat, and
   `docs/specs/dataHooks.md` for the data handler and the React data hooks.
   Code follows the spec; change the spec first.
 - The API is defined by the **public** docs, not by hos-api's code:
@@ -45,6 +46,12 @@ Customers never compile our TypeScript; Node runs `dist/`. Built with `tsup`. De
 - Code layout follows `humanikLocalDev/rules/codeLayout.md`: `src/index.ts` only re-exports; role
   folders (`transport/`, `actions/`, `store/`, `concurrency/`, `routes/`, `config/`); a README per
   folder with more than 3 files; no `utils.ts`, `client.ts` or `helpers.ts` names.
+
+## On every release
+
+Go through `docs/releasing.md`, *Every place to update*, and Humanik's own list in hos-api
+`docs/humanikDocs/sdk.md`, *Every place to update on a release* (private docs, public pages, the
+apps that run on the packages). No current version numbers in prose.
 
 ## Commands
 

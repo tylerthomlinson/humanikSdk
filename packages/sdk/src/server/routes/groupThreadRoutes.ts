@@ -5,11 +5,12 @@
  * message for a huma that is already working, one queue per huma.
  */
 
+import { createCap } from '../concurrency/createCap.js';
 import type { Mention, Thread, ThreadStatus } from '../../types.js';
 import type { GroupRouteContext } from './groupRouteContext.js';
 import { applyAuthor } from '../services/authorLine.js';
 import { applyContext } from '../services/contextLine.js';
-import { toGroupMessageView } from '../services/groupMessageView.js';
+import { toGroupMessageView, toGroupMessageViews } from '../services/groupMessageView.js';
 import { plainObject } from '../services/jsonBody.js';
 import { failResponse, okResponse } from '../services/jsonResponses.js';
 
@@ -43,6 +44,8 @@ export async function createGroupThread(ctx: GroupRouteContext, groupId: string,
   const raw = body !== null && typeof body.title === 'string' ? body.title.trim() : '';
   const title = raw === '' ? DEFAULT_TITLE : raw;
   if (title.length > ctx.limits.maxChars) return failResponse(400, 'invalid_request', `The title is limited to ${ctx.limits.maxChars} characters.`);
+  const refused = await createCap(ctx);
+  if (refused) return refused;
   const thread = await ctx.client.humachat.group(groupId).threads.create({ name: title }, { signal: ctx.signal });
   return okResponse(threadView(thread), 201);
 }
@@ -69,9 +72,9 @@ export async function archiveGroupThread(ctx: GroupRouteContext, groupId: string
   return okResponse({ id: threadId, archived: true });
 }
 
-export async function groupHistory(ctx: GroupRouteContext, groupId: string, threadId: string): Promise<Response> {
-  const page = await ctx.client.humachat.group(groupId).messages.list({ threadId }, { signal: ctx.signal });
-  return okResponse({ messages: page.messages.map((m) => toGroupMessageView(m, ctx.userId)), nextCursor: page.nextCursor });
+export async function groupHistory(ctx: GroupRouteContext, groupId: string, threadId: string, cursor: string | null): Promise<Response> {
+  const page = await ctx.client.humachat.group(groupId).messages.list({ threadId, cursor: cursor || undefined }, { signal: ctx.signal });
+  return okResponse({ messages: toGroupMessageViews(page.messages, ctx.userId), nextCursor: page.nextCursor });
 }
 
 export async function pollGroupMessages(ctx: GroupRouteContext, groupId: string, threadId: string, query: URLSearchParams): Promise<Response> {
@@ -81,17 +84,17 @@ export async function pollGroupMessages(ctx: GroupRouteContext, groupId: string,
   if (!Number.isFinite(wait)) return failResponse(400, 'invalid_request', 'wait must be a number of seconds.');
   const held = Math.max(1, Math.min(ctx.maxWait, Math.min(50, wait)));
   const result = await ctx.client.humachat.group(groupId).messages.poll({ threadId, after, wait: held }, { signal: ctx.signal });
-  return okResponse({ messages: result.messages.map((m) => toGroupMessageView(m, ctx.userId)), timedOut: result.timedOut });
+  return okResponse({ messages: toGroupMessageViews(result.messages, ctx.userId), timedOut: result.timedOut });
 }
 
 /**
  * A send. `threadId` of `new` makes the thread first. `mentions`: huma ids from the handler's
  * `humas`, or `'all'`; anything else is refused before HumaChat is called.
  */
-export async function sendGroupMessage(ctx: GroupRouteContext, groupId: string, threadId: string, body: unknown): Promise<Response> {
+export async function sendGroupMessage(ctx: GroupRouteContext, groupId: string, threadId: string, body: unknown, files: File[] = []): Promise<Response> {
   if (!plainObject(body)) return failResponse(400, 'invalid_request', 'The body must be a JSON object with a text.');
   const text = typeof body.text === 'string' ? body.text : '';
-  if (text.trim() === '') return failResponse(400, 'invalid_request', 'text is required and may not be blank.');
+  if (text.trim() === '' && files.length === 0) return failResponse(400, 'invalid_request', 'text is required and may not be blank.');
   if (text.length > ctx.limits.maxChars) return failResponse(400, 'message_too_long', `Messages are limited to ${ctx.limits.maxChars} characters.`);
 
   const rawMentions = body.mentions === undefined ? [] : body.mentions;
@@ -112,16 +115,16 @@ export async function sendGroupMessage(ctx: GroupRouteContext, groupId: string, 
   const group = ctx.client.humachat.group(groupId);
   let target = threadId;
   if (threadId === NEW_GROUP_THREAD_ID) {
-    const created = await group.threads.create({ name: threadNameFrom(text) }, { signal: ctx.signal });
+    const created = await group.threads.create({ name: threadNameFrom(text.trim() === '' ? (files[0]?.name ?? '') : text) }, { signal: ctx.signal });
     target = created.id;
   }
 
   const mentions: Mention[] = named.length > 0 ? named.map((id) => mentionOf(ctx, id)) : ctx.unmentioned === 'all' ? ['all'] : [];
   const prefix = await ctx.context(ctx.request, body);
   const content = applyAuthor(applyContext(text, prefix), ctx.userId, await ctx.author(ctx.request));
-  const sent = await group.messages.send({ threadId: target, content, mentions }, { signal: ctx.signal });
+  const sent = await group.messages.send({ threadId: target, content, mentions, files }, { signal: ctx.signal });
   await ctx.groups.touch(groupId, new Date().toISOString());
-  return okResponse({ threadId: target, messageId: sent.id, message: toGroupMessageView(sent, ctx.userId) }, 202);
+  return okResponse({ threadId: target, messageId: sent.id, message: toGroupMessageView(sent, ctx.userId), ...(files.length > 0 ? { messages: toGroupMessageViews(sent.messages, ctx.userId) } : {}) }, 202);
 }
 
 /** Stops one huma (`humaId`), or every huma working in the thread. */

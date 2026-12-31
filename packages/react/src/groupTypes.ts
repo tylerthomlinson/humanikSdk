@@ -103,6 +103,8 @@ export interface GroupSendOptions {
    */
   mentions?: string[];
   page?: PageContext;
+  /** Files to send with the text, which may then be blank. The handler's `files` option must be on. */
+  files?: File[];
 }
 
 export interface UseHumaGroupResult {
@@ -125,6 +127,11 @@ export interface UseHumaGroupResult {
   working: string[];
   /** The text so far of a huma working in the open thread, when one is on managed agents. */
   draft: HumaDraft | null;
+  /** Older messages can be loaded (since 0.8.0, with sdk 0.10.0 on the server). */
+  hasOlder: boolean;
+  loadingOlder: boolean;
+  /** Puts the next 100 older messages at the top. True when some were added; a failure is in `error`. */
+  loadOlder: () => Promise<boolean>;
   addHuma: (humaId: string) => Promise<boolean>;
   removeHuma: (humaId: string) => Promise<boolean>;
   rename: (name: string) => Promise<boolean>;

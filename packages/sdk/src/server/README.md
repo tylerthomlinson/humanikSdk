@@ -33,19 +33,19 @@ All under the mount path. Every answer is `{ success: true, data }` or
 | `GET /threads/:id` | Live status: `{ status, archived }` |
 | `PATCH /threads/:id` `{ title }` | Rename |
 | `DELETE /threads/:id` | Archive in HumaChat, drop from the user's list |
-| `GET /threads/:id/messages` | History, oldest first: `{ messages, nextCursor }` |
+| `GET /threads/:id/messages` | History, oldest first: `{ messages, nextCursor }`. `?cursor=<nextCursor>` reads the 100 before |
 | `GET /threads/:id/messages?after=<id>&wait=<s>` | One long-poll: `{ messages, timedOut }` |
-| `POST /threads/:id/messages` `{ text, page? }` | Send (202). `:id = new` makes the thread, named from the first line of the text |
+| `POST /threads/:id/messages` `{ text, page? }`, or a form with the same fields (`page` as JSON text) and `files` | Send (202); with files the answer also has `messages`, one per file. Files need the `files` option (`docs/specs/files.md`). `:id = new` makes the thread, named from the first line of the text |
 | `POST /threads/:id/stop` | Stop the answer: `{ stopped }` |
 
 `ThreadView = { id, title, createdAt, lastMessageAt, status }`.
-`MessageView = { id, role: 'user' | 'assistant' | 'system', content, createdAt, answers, systemLine, stopped }`.
+`MessageView = { id, role: 'user' | 'assistant' | 'system', content, createdAt, answers, systemLine, passedOn, stopped, attachment, album }`.
 Roles: `app` → `user`, `huma`/`agent` → `assistant`, a staff member's line → `system`. The context
 prefix is stripped from the user's own lines. Sender ids, app and service account fields never
 reach the browser.
 
-Error codes: `invalid_request`, `message_too_long` (400) · `unauthorized` (401) · `not_found`
-(404) · `run_in_progress`, `thread_archived`, `run_not_started` (409; a stop still too early after the retries) · `rate_limited`, `daily_cap` (429, with
+Error codes: `invalid_request`, `message_too_long`, `files_not_allowed`, `too_many_files` (400) · `files_too_large` (413) · `unauthorized` (401) · `not_found`
+(404) · `run_in_progress`, `thread_archived`, `run_not_started` (409; a stop still too early after the retries) · `rate_limited`, `daily_cap`, `create_cap` (429, with
 `retryAfter`) · `after_not_found` (410) · `huma_unavailable` (502) · `not_configured` (503) · `internal_error` (500).
 
 Sending to an existing thread first reads it: archived → `thread_archived`, and with
@@ -65,9 +65,11 @@ HumaChat is never retried.
 | `store/ownershipStore.ts` | The `OwnershipStore` contract |
 | `store/memoryOwnership.ts` | `memoryOwnership()`, for development |
 | `concurrency/memoryLimiter.ts` | The `RateLimiter` contract and `memoryLimiter()` |
+| `concurrency/createCap.ts` | The daily limit on empty threads and groups (`createsPerDay`) |
 | `concurrency/busyCheck.ts` | The archived/busy read before a send |
 | `concurrency/eachAtMost.ts` | Work on a list a few at a time, in order (the group faces in `GET /groups`) |
 | `services/jsonResponses.ts` | The `{ success, data }` / `{ success: false, error }` envelope |
+| `services/sendBody.ts` | A send's body: JSON, or a form with files, held to the `files` option's limits |
 | `services/jsonBody.ts` | Reading and validating the request body |
 | `services/contextLine.ts` | The `[humanik-context]` wrapper, applied on send, stripped on the way back |
 | `services/messageView.ts` | `Message` → `MessageView`, roles and the strip |

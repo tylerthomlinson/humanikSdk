@@ -46,6 +46,28 @@ export interface PassedOn {
   delivered: boolean;
 }
 
+/** The file on a message. */
+export interface Attachment {
+  /** A signed link to the file. Anyone who has it can open the file until it expires. */
+  url: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number | null;
+  kind: 'image' | 'video' | 'audio' | 'file';
+}
+
+/** Several files sent together: each is its own message, and they share `id`. */
+export interface Album {
+  /** The id of the album's first message, the one that holds the text. */
+  id: string;
+  /** The file's place, from 0. Order by it: an album's messages have the same time. */
+  index: number;
+  size: number;
+}
+
+/** A file to send: a `File`, or its bytes with a name. */
+export type FileInput = File | { name: string; data: Blob | ArrayBuffer | Uint8Array; type?: string };
+
 export interface Message {
   id: string;
   threadId: string;
@@ -64,6 +86,10 @@ export interface Message {
   passedOn: PassedOn | null;
   /** The answer was cut short by `threads.stop()`; `content` is what was written by then. */
   stopped: boolean;
+  /** The file on this message, or null. Since 0.10.0. */
+  attachment: Attachment | null;
+  /** Set when the file was sent together with others. Since 0.10.0. */
+  album: Album | null;
   /** The API's object, for fields outside this contract. */
   raw: unknown;
 }
@@ -75,6 +101,8 @@ export interface WaitOptions {
 }
 
 export interface SentMessage extends Message {
+  /** Every message the send made: one, or one for each file of an album, in order. Since 0.10.0. */
+  messages: Message[];
   /** Waits for the huma's answer to this message. */
   waitForAnswer(opts?: WaitOptions): Promise<Answer>;
 }

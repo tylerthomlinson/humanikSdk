@@ -202,7 +202,13 @@ export class FakeHumaChatPlatform {
       const list = this.messages.get(query.threadId ?? '');
       if (!list) return failJson(404, 'Thread not found');
       const after = query.after;
-      if (after === undefined) return okJson({ messages: [...list].reverse(), nextCursor: null });
+      if (after === undefined) {
+        // Newest first. An unknown cursor is ignored, as the API does: the newest page again.
+        const all = [...list].reverse();
+        const from = query.cursor ? all.findIndex((m) => m.id === query.cursor) + 1 : 0;
+        const page = all.slice(from, from + Number(query.limit ?? 100));
+        return okJson({ messages: page, nextCursor: from + page.length < all.length ? page[page.length - 1]!.id : null });
+      }
 
       const newer = () => {
         const i = list.findIndex((m) => m.id === after);

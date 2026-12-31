@@ -7,6 +7,7 @@ export type { HumaChatHandler, HumaChatHandlerOptions, WhenBusy } from './humaCh
 export type { ThreadView } from './routes/threadRoutes.js';
 export { NEW_THREAD_ID } from './routes/threadRoutes.js';
 export type { MessageView } from './services/messageView.js';
+export type { FileLimits } from './services/sendBody.js';
 export type { OwnershipStore, OwnershipEntry } from './store/ownershipStore.js';
 export { memoryOwnership } from './store/memoryOwnership.js';
 export type { RateLimiter } from './concurrency/memoryLimiter.js';

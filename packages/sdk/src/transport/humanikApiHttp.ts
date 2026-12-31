@@ -27,6 +27,8 @@ export interface ApiRequest {
   path: string;
   query?: Record<string, string | number | boolean | undefined>;
   body?: unknown;
+  /** A form to send in place of `body`. fetch sets its content type, with the boundary. */
+  form?: FormData;
   retry: RetryPolicy;
   timeout?: number;
   signal?: AbortSignal;
@@ -97,7 +99,7 @@ export class HumanikApiHttp {
         res = await this.opts.fetch(url, {
           method: req.method,
           headers,
-          body: req.body === undefined ? undefined : JSON.stringify(req.body),
+          body: req.form ?? (req.body === undefined ? undefined : JSON.stringify(req.body)),
           signal: controller.signal,
         });
       } catch {
