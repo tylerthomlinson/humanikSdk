@@ -1,5 +1,12 @@
 # @humanikio/sdk
 
+## 0.10.0
+
+### Minor Changes
+
+- 93985cc: Files in chat. `messages.send` takes `files` (up to 20, 50 MB each, 100 MB together), and every message has `attachment` and `album`. On the route handlers, `files: true` lets your users send files; it is off by default, so upgrading changes nothing. In React, `send(text, { files })` on `useHumaChat` and `useHumaGroup`, and `useFileTray` for drag and drop, paste and the limits.
+- 93985cc: Older history: the handlers' history route takes `cursor`, and `useHumaChat` and `useHumaGroup` have `hasOlder`, `loadingOlder` and `loadOlder()`. New limit `limits.createsPerDay` (default 100) on the empty threads and groups one user may make in a day; a thread made by its first message is not counted. Over it: `429 create_cap`. Fixed: with more than 10,000 keys, `memoryLimiter()` could clear daily counts early.
+
 ## 0.9.0
 
 ### Minor Changes
