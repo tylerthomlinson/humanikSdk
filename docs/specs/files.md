@@ -14,7 +14,7 @@ huma reads them. Files a huma or a person posts come back on `attachment`.
   plus `files`. Ownership, limits, `context` and the busy check are the same for both.
 - **The link goes to the browser.** `attachment.url` is a signed link: an `<img>` cannot send a
   sign-in header. Anyone who has the link can open the file until the link expires.
-- **`useFileTray` holds state, not looks.** The package has no styles for chat.
+- **`useFileTray` holds state, not looks.** The drawn tray is in the embedded components (`embedded.md`).
 
 ## Client
 

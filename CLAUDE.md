@@ -9,7 +9,8 @@ The parent `~/Desktop/humanik/CLAUDE.md` also applies (push-notes, closing proto
 
 - `docs/README.md`: map of the dev docs (how we develop, package and release).
 - `docs/specs/v1.md`: what v1 ships, `docs/specs/namespaces.md` for the namespaces client, `docs/specs/groups.md` for
-  group chats, `docs/specs/files.md` for files in chat, and
+  group chats, `docs/specs/files.md` for files in chat,
+  `docs/specs/embedded.md` for the ready-made components (`@humanikio/react/embedded`), and
   `docs/specs/dataHooks.md` for the data handler and the React data hooks.
   Code follows the spec; change the spec first.
 - The API is defined by the **public** docs, not by hos-api's code:

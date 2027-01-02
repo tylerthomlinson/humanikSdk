@@ -58,7 +58,7 @@ A release is not done until each of these is right. Go through the list on every
 | `.changeset/*.md` | One entry, both packages when the handler's routes changed | Every change a customer sees |
 | `CLAUDE.md` here | The list of specs | A new spec |
 | The public API reference: `humachat.yaml`, `namespaces.yaml` | The route the SDK calls. **It must be public before the SDK uses it** | A new route or field |
-| The public pages, docs.humanik.io `/docs/sdks/*` | `index`, `client`, `route-handler`, `react`, `groups`, `namespaces`, `data-hooks`: the page of what changed, its error table, and the version it needs | Every change a customer sees |
+| The public pages, docs.humanik.io `/docs/sdks/*` | `index`, `client`, `route-handler`, `react`, `embedded-humas`, `groups`, `namespaces`, `data-hooks`: the page of what changed, its error table, and the version it needs | Every change a customer sees |
 | `examples/*` | Package versions, and code that used an old name | A breaking change |
 
 Do not write a current version number in prose: it goes out of date. The npm badge in `README.md`

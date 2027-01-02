@@ -1,7 +1,7 @@
 {
   "name": "@humanikio/react",
   "version": "0.8.0",
-  "description": "React hooks for a chat with a huma, talking to the @humanikio/sdk/server route handler.",
+  "description": "React hooks and ready-made chat components for a chat with a huma, talking to the @humanikio/sdk/server route handler.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/tylerthomlinson/humanikSdk.git",
@@ -25,6 +25,23 @@
         "types": "./dist/index.d.cts",
         "default": "./dist/index.cjs"
       }
+    },
+    "./embedded": {
+      "import": {
+        "types": "./dist/embedded/index.d.ts",
+        "default": "./dist/embedded/index.js"
+      },
+      "require": {
+        "types": "./dist/embedded/index.d.cts",
+        "default": "./dist/embedded/index.cjs"
+      }
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "embedded": [
+        "./dist/embedded/index.d.ts"
+      ]
     }
   },
   "files": [
