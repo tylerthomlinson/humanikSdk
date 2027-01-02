@@ -58,7 +58,8 @@ resolution, which ignores `exports`.
 Each `exports` key has the same `import` / `require` / `types` shape as `"."` above. A subpath that
 is never imported is never loaded, so a customer using only the client carries none of the handler.
 
-`@humanikio/react` adds a `"use client"` banner to its builds so Next.js treats the hooks as client
+`@humanikio/react` has two: `@humanikio/react` (`src/index.ts`) and `@humanikio/react/embedded`
+(`src/embedded/index.ts`, the ready-made components). It adds a `"use client"` banner to its builds so Next.js treats the hooks as client
 code. `react` is a peer dependency, never bundled.
 
 ## Checks before a release

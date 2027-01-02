@@ -11,13 +11,38 @@ browser (no key)              your server                         Humanik API
 useHumaChat, useHumaThreads   auth, ownership, limits, context
 ```
 
-Hooks, and the console's faces (`GroupAvatar`, `HumaAvatar`, `PersonAvatar`). No chat components, no markdown. You render `messages` your own way.
+Hooks to draw a chat your own way, the console's faces (`GroupAvatar`, `HumaAvatar`, `PersonAvatar`),
+and ready-made chat components in [`@humanikio/react/embedded`](#embedded-humas).
 
 ```bash
 npm install @humanikio/react
 ```
 
 React 18 or 19 (a peer dependency). No other dependency.
+
+## Embedded humas
+
+A button in the corner of every page that opens a side panel, where people chat with the humas your
+app defines (since 0.9.0). Mount one route handler for each huma, then put this once in the layout of
+your signed-in pages:
+
+```tsx
+'use client';
+import { HumaDock } from '@humanikio/react/embedded';
+
+const HUMAS = [
+  { id: 'sales', name: 'Sales', api: '/api/huma/sales', description: 'Knows every lead' },
+  { id: 'help', name: 'Help', api: '/api/huma/help', starters: ['What can you do?'] },
+];
+
+export function AppHumas() {
+  return <HumaDock humas={HUMAS} headers={authHeaders} files />;
+}
+```
+
+Each route fixes its huma's id on your server, so a person can reach only the humas you list. Nothing
+to style or import: `theme="light"` and the `--hk-…` variables change the look. `HumaChatPanel` puts
+one huma's chat in a box of your page instead. Every prop: `docs/specs/embedded.md`.
 
 ## A chat panel
 
