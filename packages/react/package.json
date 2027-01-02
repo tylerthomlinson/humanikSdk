@@ -1,6 +1,6 @@
 {
   "name": "@humanikio/react",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "React hooks and ready-made chat components for a chat with a huma, talking to the @humanikio/sdk/server route handler.",
   "repository": {
     "type": "git",
