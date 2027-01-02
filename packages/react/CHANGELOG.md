@@ -1,5 +1,11 @@
 # @humanikio/react
 
+## 0.9.0
+
+### Minor Changes
+
+- 46f92e5: New entry `@humanikio/react/embedded`: `HumaDock`, a corner button and side panel where people chat with the humas your app defines, and `HumaChatPanel`, one huma's chat in a box of your page. The hooks are unchanged.
+
 ## 0.8.0
 
 ### Minor Changes
